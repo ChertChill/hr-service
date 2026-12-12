@@ -1,0 +1,132 @@
+@base = http://localhost:8080
+
+# Реальные ответы на чистой PostgreSQL 16.16, 12 декабря 2026:
+# POST /vacancies/1/applications -> 201
+# {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"proposed","created_at":"2026-12-12T10:57:43.645923Z","updated_at":"2026-12-12T10:57:43.645923Z"}
+# POST /applications/2/confirm-offer -> 409
+# {"details":[],"message":"Недопустимый переход: offer_confirmed возможен только из accepted, текущий статус proposed","error":"CONFLICT"}
+# GET /analytics/summary -> 200
+# {"applications":{"proposed":1,"accepted":0,"rejected":1,"offer_confirmed":0,"started":1},"vacancies":{"open":2,"closed":1}}
+# Полный протокол всех 12 сценариев: examples/demo-responses.txt.
+
+### V1: рекрутер видит подбор; на исходных данных баллы K1=3, K2=2, K3=0
+GET {{base}}/vacancies/1/matches
+X-Role: recruiter
+
+### Компания C1 видит собственные вакансии
+GET {{base}}/vacancies
+X-Role: company
+X-Company-Id: 1
+
+### Создать вакансию (ожидается 201, status=open)
+POST {{base}}/vacancies
+X-Role: company
+X-Company-Id: 1
+Content-Type: application/json
+
+{"title":"Дизайнер","specialization":"Design","min_experience_years":1,"salary_budget_max":100000}
+
+### Создать кандидата (ожидается 201)
+POST {{base}}/candidates
+X-Role: recruiter
+Content-Type: application/json
+
+{"name":"Тестовый кандидат","specialization":"Design","experience_years":2,"salary_expectation":90000}
+
+### Предложить K1 на V1 (на чистой БД application_id=1)
+POST {{base}}/vacancies/1/applications
+X-Role: recruiter
+Content-Type: application/json
+
+{"candidate_id":1}
+
+### Компания C1 видит предложение
+GET {{base}}/vacancies/1/applications
+X-Role: company
+X-Company-Id: 1
+
+### Отклонить с причиной
+POST {{base}}/applications/1/reject
+X-Role: company
+X-Company-Id: 1
+Content-Type: application/json
+
+{"reason":"Учебный отказ"}
+
+### История содержит proposed и rejected с причиной
+GET {{base}}/applications/1/history
+X-Role: company
+X-Company-Id: 1
+
+### Сводка по текущим статусам
+GET {{base}}/analytics/summary
+X-Role: recruiter
+
+### CSV предложений V1
+GET {{base}}/vacancies/1/applications/export.csv
+X-Role: company
+X-Company-Id: 1
+
+### Рекрутер видит все карточки кандидатов
+GET {{base}}/candidates
+X-Role: recruiter
+
+### Компания C1 видит карточку K1 после предложения
+GET {{base}}/candidates/1
+X-Role: company
+X-Company-Id: 1
+
+### Рекрутер предлагает K2 на V1 (на чистой БД application_id=2)
+POST {{base}}/vacancies/1/applications
+X-Role: recruiter
+Content-Type: application/json
+
+{"candidate_id":2}
+
+### Офер напрямую из proposed запрещён: 409
+POST {{base}}/applications/2/confirm-offer
+X-Role: company
+X-Company-Id: 1
+
+### Компания принимает K2
+POST {{base}}/applications/2/accept
+X-Role: company
+X-Company-Id: 1
+
+### Компания подтверждает офер, создаются четыре пункта
+POST {{base}}/applications/2/confirm-offer
+X-Role: company
+X-Company-Id: 1
+
+### Рекрутер видит чек-лист
+GET {{base}}/applications/2/checklist
+X-Role: recruiter
+
+### Рекрутер отмечает первый пункт
+POST {{base}}/applications/2/checklist/1/complete
+X-Role: recruiter
+
+### Рекрутер фиксирует выход
+POST {{base}}/applications/2/start
+X-Role: recruiter
+
+### Рекрутер закрывает V1
+POST {{base}}/vacancies/1/close
+X-Role: recruiter
+
+### История кандидатуры K2
+GET {{base}}/applications/2/history
+X-Role: recruiter
+
+### Текущий статус кандидатуры K2
+GET {{base}}/applications/2
+X-Role: recruiter
+
+### Сводка компании C2 (только собственные данные)
+GET {{base}}/analytics/summary
+X-Role: company
+X-Company-Id: 2
+
+### Число предложений по каждой вакансии
+GET {{base}}/analytics/vacancies
+X-Role: recruiter

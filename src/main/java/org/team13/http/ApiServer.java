@@ -1,0 +1,110 @@
+package org.team13.http;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.team13.db.Database;
+import org.team13.security.Actor;
+import org.team13.service.HiringService;
+
+public final class ApiServer implements AutoCloseable {
+    @FunctionalInterface private interface Action { Object run(Actor actor, Matcher path, String body) throws SQLException; }
+    private record Route(String method, Pattern path, int status, Action action) {}
+    private record Csv(String value) {}
+    private final HttpServer server;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final Database db;
+    private final ObjectMapper json = new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+    private final List<Route> routes = new ArrayList<>();
+
+    public ApiServer(Database db, int port) throws IOException {
+        this.db = db;
+        HiringService service = new HiringService(db);
+        server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.setExecutor(executor);
+        add("GET", "/vacancies", 200, (a,p,b) -> service.vacancies(a));
+        add("POST", "/vacancies", 201, (a,p,b) -> service.createVacancy(a,b));
+        add("GET", "/vacancies/(\\d+)", 200, (a,p,b) -> service.vacancy(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/matches", 200, (a,p,b) -> service.matches(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/applications", 200, (a,p,b) -> service.applications(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/applications/export\\.csv", 200, (a,p,b) -> new Csv(service.exportCsv(a, number(p.group(1)))));
+        add("POST", "/vacancies/(\\d+)/applications", 201, (a,p,b) -> service.propose(a, number(p.group(1)), b));
+        add("POST", "/vacancies/(\\d+)/close", 200, (a,p,b) -> service.close(a, number(p.group(1))));
+        add("GET", "/candidates", 200, (a,p,b) -> service.candidates(a));
+        add("POST", "/candidates", 201, (a,p,b) -> service.createCandidate(a,b));
+        add("GET", "/candidates/(\\d+)", 200, (a,p,b) -> service.candidate(a, number(p.group(1))));
+        add("GET", "/applications/(\\d+)", 200, (a,p,b) -> service.application(a, number(p.group(1))));
+        for (String action : List.of("accept", "reject", "confirm-offer", "start")) {
+            add("POST", "/applications/(\\d+)/" + action, 200, (a,p,b) -> service.transition(a, number(p.group(1)), action, b));
+        }
+        add("GET", "/applications/(\\d+)/history", 200, (a,p,b) -> service.history(a, number(p.group(1))));
+        add("GET", "/applications/(\\d+)/checklist", 200, (a,p,b) -> service.checklist(a, number(p.group(1))));
+        add("POST", "/applications/(\\d+)/checklist/(\\d+)/complete", 200, (a,p,b) -> service.complete(a, number(p.group(1)), number(p.group(2))));
+        add("GET", "/analytics/summary", 200, (a,p,b) -> service.summary(a));
+        add("GET", "/analytics/vacancies", 200, (a,p,b) -> service.vacancyAnalytics(a));
+        server.createContext("/", this::handle);
+    }
+
+    private void add(String method, String path, int status, Action action) {
+        routes.add(new Route(method, Pattern.compile("^" + path + "$"), status, action));
+    }
+
+    public void start() { server.start(); }
+    public int port() { return server.getAddress().getPort(); }
+    @Override public void close() { server.stop(0); executor.shutdownNow(); }
+
+    private static long number(String raw) {
+        try { return Long.parseLong(raw); }
+        catch (NumberFormatException exception) { throw new ValidationException("id", "Числовой ID слишком велик"); }
+    }
+
+    private void handle(HttpExchange exchange) throws IOException {
+        try {
+            String path = exchange.getRequestURI().getPath();
+            boolean knownPath = false;
+            for (Route route : routes) {
+                Matcher match = route.path.matcher(path);
+                if (!match.matches()) continue;
+                knownPath = true;
+                if (!route.method.equals(exchange.getRequestMethod())) continue;
+                Actor actor = Actor.from(exchange, db);
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                send(exchange, route.status, route.action.run(actor, match, body));
+                return;
+            }
+            if (knownPath) throw new ApiException(405, "METHOD_NOT_ALLOWED", "Метод не поддерживается");
+            throw new NotFoundException("Маршрут не найден");
+        } catch (ApiException exception) {
+            send(exchange, exception.status(), Map.of("error", exception.code(), "message", exception.getMessage(), "details", exception.details()));
+        } catch (Exception exception) {
+            System.err.println("Ошибка обработки запроса: " + exception.getClass().getSimpleName());
+            send(exchange, 500, Map.of("error", "INTERNAL_ERROR", "message", "Внутренняя ошибка сервера", "details", List.of()));
+        } finally { exchange.close(); }
+    }
+
+    private void send(HttpExchange exchange, int status, Object result) throws IOException {
+        if (result instanceof Csv csv) {
+            byte[] bytes = csv.value().getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/csv; charset=utf-8");
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            return;
+        }
+        byte[] bytes = json.writeValueAsBytes(result);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(status, bytes.length);
+        exchange.getResponseBody().write(bytes);
+    }
+}

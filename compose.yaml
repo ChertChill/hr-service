@@ -1,0 +1,21 @@
+name: hr-service
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: team13
+      POSTGRES_USER: team13
+      POSTGRES_PASSWORD: team13
+    ports:
+      - "127.0.0.1:${PG_PORT:-55432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U team13 -d team13"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pg_data:
