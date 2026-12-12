@@ -4,6 +4,7 @@
   <groupId>org.team13</groupId>
   <artifactId>hr-service</artifactId>
   <version>1.0.0</version>
+  <name>Team13 Hiring Service</name>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

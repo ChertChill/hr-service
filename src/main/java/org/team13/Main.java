@@ -18,7 +18,7 @@ public final class Main {
         ApiServer server = new ApiServer(db, port);
         Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         server.start();
-        System.out.println("Team13 API: http://localhost:" + server.port());
+        System.out.println("Team13 Hiring Service API: http://localhost:" + server.port());
     }
 
     private static String setting(String key, String fallback) {
