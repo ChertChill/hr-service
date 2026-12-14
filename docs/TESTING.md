@@ -19,15 +19,21 @@
 ```text
 GET /vacancies/1/matches -> 200
 [(candidate_id=1, total_score=3), (candidate_id=2, total_score=2), (candidate_id=3, total_score=0)]
+
 GET /vacancies/2/matches -> 200
 [(candidate_id=1, total_score=1), (candidate_id=3, total_score=1), (candidate_id=2, total_score=0)]
+
 POST /applications/2/confirm-offer из proposed -> 409
 {"error":"CONFLICT","message":"Недопустимый переход: offer_confirmed возможен только из accepted, текущий статус proposed","details":[]}
+
 POST /applications/2/confirm-offer из accepted -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"offer_confirmed",...}
+
 Повторный POST /applications/2/confirm-offer -> 409
+
 GET /applications/2/checklist -> 200, четыре пункта
 POST /vacancies/2/close без started -> 409
+
 GET /vacancies/1 от компании C2 -> 403
 ```
 
