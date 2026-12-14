@@ -51,7 +51,6 @@ public final class ApplicationService {
     public Application propose(Actor actor, long vacancyId, String raw) throws SQLException {
         actor.require("recruiter");
         return db.write(c -> {
-            // Та же строка блокируется при закрытии, чтобы не добавить предложение в закрытую вакансию.
             Vacancy vacancy = requireVacancy(c, vacancyId, actor, true);
             JsonNode node = body(raw);
             long candidateId = id(node, "candidate_id");
@@ -77,7 +76,6 @@ public final class ApplicationService {
         actor.require("start".equals(action) ? "recruiter" : "company");
         return db.write(c -> {
             Application initial = requireApplication(c, id, actor, false);
-            // Сначала блокируем вакансию, затем повторно читаем кандидатуру с блокировкой.
             Vacancy vacancy = requireVacancy(c, initial.vacancyId(), actor, true);
             Application current = requireApplication(c, id, actor, true);
             String reason = "reject".equals(action) ? text(body(raw), "reason") : null;
@@ -90,7 +88,6 @@ public final class ApplicationService {
                 if (s.executeUpdate() != 1) throw new ConflictException("Статус изменился параллельно");
             }
             history(c, id, current.status(), target, actor, reason, now);
-            // Если создание пункта не удалось, write откатит статус, историю и остальные пункты.
             if ("confirm-offer".equals(action)) {
                 RelocationService.createChecklist(c, id);
             }
@@ -125,7 +122,6 @@ public final class ApplicationService {
     }
 
     public String exportCsv(Actor actor, long vacancyId) throws SQLException {
-        // Выгрузка использует тот же список и проверку владельца, что и JSON.
         List<Map<String, Object>> rows = listByVacancy(actor, vacancyId);
         StringBuilder csv = new StringBuilder("application_id,candidate_id,candidate_name,status\n");
         for (Map<String, Object> row : rows) {

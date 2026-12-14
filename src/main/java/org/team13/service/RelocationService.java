@@ -53,13 +53,11 @@ public final class RelocationService {
     public Map<String, Object> complete(Actor actor, long applicationId, long itemId) throws SQLException {
         actor.require("recruiter");
         return db.write(c -> {
-            // Рекрутер может отметить пункт и после закрытия вакансии.
             requireApplication(c, applicationId, actor, false);
             Map<String, Object> item = checklistRows(c, applicationId).stream()
                 .filter(row -> ((Long) row.get("item_id")) == itemId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Пункт чек-листа не найден"));
             if (!(Boolean) item.get("completed")) {
-                // Условие в UPDATE сохраняет дату первой отметки при повторных запросах.
                 try (PreparedStatement s = c.prepareStatement("UPDATE relocation_items SET completed=TRUE, completed_at=? WHERE item_id=? AND completed=FALSE")) {
                     s.setString(1, Instant.now().toString()); s.setLong(2, itemId); s.executeUpdate();
                 }

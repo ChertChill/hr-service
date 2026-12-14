@@ -11,12 +11,10 @@ import java.util.function.Supplier;
 import org.team13.http.ValidationException;
 
 final class RequestFields {
-    // BigDecimal сохраняет точное значение зарплаты при разборе JSON.
     private static final ObjectMapper JSON = new ObjectMapper()
         .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
-    // Физические пределы PostgreSQL NUMERIC для целой и дробной частей.
     private static final int MAX_NUMERIC_INTEGER_DIGITS = 131072;
     private static final int MAX_NUMERIC_FRACTIONAL_DIGITS = 16383;
 
@@ -40,7 +38,6 @@ final class RequestFields {
 
     static int years(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        // Проверяем тип до чтения числа, иначе дробная часть могла бы потеряться.
         if (value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 0)
             throw new ValidationException(field, "Укажите целое неотрицательное число");
         return value.intValue();

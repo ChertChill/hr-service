@@ -21,7 +21,6 @@ final class HiringAccess {
     static Application requireApplication(Connection c, long id, Actor actor, boolean lock) throws SQLException {
         Application application = HiringRepository.application(c, id, lock);
         if (application == null) throw new NotFoundException("Кандидатура не найдена");
-        // Владелец кандидатуры определяется через связанную вакансию.
         requireVacancy(c, application.vacancyId(), actor, false);
         return application;
     }

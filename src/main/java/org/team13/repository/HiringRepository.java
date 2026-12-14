@@ -10,7 +10,6 @@ import org.team13.domain.Application;
 import org.team13.domain.Candidate;
 import org.team13.domain.Vacancy;
 
-/** JDBC-запросы используют переданное соединение, чтобы разделять транзакцию сервиса. */
 public final class HiringRepository {
     private HiringRepository() {}
 
@@ -37,7 +36,6 @@ public final class HiringRepository {
     }
 
     public static List<Vacancy> vacancies(Connection c, Long companyId) throws SQLException {
-        // Рекрутер передаёт null и видит вакансии всех компаний.
         String sql = "SELECT * FROM vacancies" + (companyId == null ? "" : " WHERE company_id=?") + " ORDER BY vacancy_id";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             if (companyId != null) s.setLong(1, companyId);

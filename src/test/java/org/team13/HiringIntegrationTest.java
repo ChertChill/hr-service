@@ -237,7 +237,6 @@ class HiringIntegrationTest {
         try {
             long id = ok(201, "POST", "/vacancies/1/applications", "recruiter", 0, "{\"candidate_id\":1}").get("application_id").asLong();
             ok(200, "POST", "/applications/" + id + "/accept", "company", 1, null);
-            // Заранее созданный пункт вызывает конфликт посередине записи чек-листа.
             try (Connection c = db.connect(); Statement s = c.createStatement()) {
                 s.executeUpdate("INSERT INTO relocation_items(application_id,item_name,completed) VALUES (" + id + ",'жильё',FALSE)");
             }

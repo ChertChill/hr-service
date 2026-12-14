@@ -48,7 +48,6 @@ public final class VacancyService {
         return db.write(c -> {
             long newId;
             try (PreparedStatement s = c.prepareStatement("INSERT INTO vacancies(company_id,title,specialization,min_experience_years,salary_budget_max,status,created_at) VALUES (?,?,?,?,?,'open',?)", Statement.RETURN_GENERATED_KEYS)) {
-                // Компания берётся из проверенного контекста запроса.
                 s.setLong(1, actor.companyId()); s.setString(2, title); s.setString(3, spec); s.setInt(4, experience);
                 s.setBigDecimal(5, salary); s.setString(6, Instant.now().toString()); newId = HiringRepository.insertId(s);
             }

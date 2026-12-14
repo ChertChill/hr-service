@@ -18,7 +18,6 @@ public final class AnalyticsService {
     public Map<String, Object> summary(Actor actor) throws SQLException {
         return db.read(c -> {
             Map<String, Long> vacancies = new LinkedHashMap<>(), applications = new LinkedHashMap<>();
-            // SQL вернёт только встречающиеся статусы. В ответе нужны и нулевые счётчики.
             for (String status : List.of("open", "closed")) vacancies.put(status, 0L);
             for (String status : List.of("proposed", "accepted", "rejected", "offer_confirmed", "started")) applications.put(status, 0L);
             String vacancySql = "SELECT status, COUNT(*) n FROM vacancies" + (actor.companyId() == null ? "" : " WHERE company_id=?") + " GROUP BY status";
@@ -39,7 +38,6 @@ public final class AnalyticsService {
     public List<Map<String, Object>> byVacancy(Actor actor) throws SQLException {
         return db.read(c -> {
             List<Map<String, Object>> result = new ArrayList<>();
-            // LEFT JOIN оставляет в списке вакансии без предложений.
             String sql = "SELECT v.vacancy_id, COUNT(a.application_id) n FROM vacancies v LEFT JOIN applications a ON a.vacancy_id=v.vacancy_id" +
                 (actor.companyId() == null ? "" : " WHERE v.company_id=?") + " GROUP BY v.vacancy_id ORDER BY v.vacancy_id";
             try (PreparedStatement s = c.prepareStatement(sql)) {

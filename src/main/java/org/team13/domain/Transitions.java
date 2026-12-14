@@ -2,7 +2,6 @@ package org.team13.domain;
 
 import java.util.Map;
 
-/** Разрешённые исходные и целевые статусы для каждого действия с кандидатурой. */
 public final class Transitions {
     private static final Map<String, String> REQUIRED = Map.of(
         "accept", "proposed", "reject", "proposed", "confirm-offer", "accepted", "start", "offer_confirmed");

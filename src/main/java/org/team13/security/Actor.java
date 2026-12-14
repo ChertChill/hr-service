@@ -9,7 +9,6 @@ import org.team13.db.Database;
 import org.team13.http.ForbiddenException;
 import org.team13.http.ValidationException;
 
-/** Учебная роль из HTTP-заголовков. У рекрутера область видимости не ограничена компанией. */
 public record Actor(String role, Long companyId) {
     public static Actor from(HttpExchange exchange, Database db) throws SQLException {
         String role = exchange.getRequestHeaders().getFirst("X-Role");
@@ -30,7 +29,6 @@ public record Actor(String role, Long companyId) {
         if (!required.equals(role)) throw new ForbiddenException("Операция доступна только роли " + required);
     }
     public void own(long companyId) {
-        // Для компании проверяется владелец ресурса, даже если его идентификатор известен.
         if ("company".equals(role) && !this.companyId.equals(companyId)) throw new ForbiddenException("Данные другой компании недоступны");
     }
 }
