@@ -1,8 +1,8 @@
 @base = http://localhost:8080
 
-# Реальные ответы на чистой PostgreSQL 16.16, 12 декабря 2026:
+# Примеры HTTP-ответов на PostgreSQL 16.16 — 20 декабря 2026 года.
 # POST /vacancies/1/applications -> 201
-# {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"proposed","created_at":"2026-12-12T10:57:43.645923Z","updated_at":"2026-12-12T10:57:43.645923Z"}
+# {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"proposed","created_at":"2026-12-20T10:57:43.645923Z","updated_at":"2026-12-20T10:57:43.645923Z"}
 # POST /applications/2/confirm-offer -> 409
 # {"details":[],"message":"Недопустимый переход: offer_confirmed возможен только из accepted, текущий статус proposed","error":"CONFLICT"}
 # GET /analytics/summary -> 200

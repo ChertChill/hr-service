@@ -83,7 +83,7 @@ curl -sS -H 'X-Role: company' -H 'X-Company-Id: 1' http://localhost:8080/vacanci
 
 **Для дополнительной проверки сохранения** после пересоздания контейнера БД выполните `DEMO_MANAGED=true DEMO_RECREATE_DB=true bash examples/demo.sh`; эта команда временно остановит PostgreSQL проекта.
 
-**Для другого порта API** используйте `DEMO_PORT=18082`, для другого опубликованного порта БД — `PG_PORT=55433`. Фактические ответы успешного прогона сохранены в [демонстрационном протоколе](examples/demo-responses.txt).
+**Для другого порта API** используйте `DEMO_PORT=18082`, для другого опубликованного порта БД — `PG_PORT=55433`. Ответы API сохранены в [протоколе демо](examples/demo-responses.txt).
 
 **Для проверки уже запущенного сервиса** на чистой учебной схеме выполните `bash examples/demo.sh` (либо задайте `BASE_URL=http://localhost:8081`). В этом режиме перезапуск выполняется вручную: остановите сервис, запустите снова на том же `DB_URL` **без** `APP_RESET_DB=true`, затем прочитайте `/vacancies/1`, `/applications/2/history` и `/applications/2/checklist`. Вакансия остаётся `closed`, в истории четыре записи, в чек-листе четыре пункта.
 
@@ -100,7 +100,7 @@ curl -sS -H 'X-Role: company' -H 'X-Company-Id: 1' http://localhost:8080/vacanci
 - [Покрытие требований](docs/REQUIREMENTS_COVERAGE.md)
 - [Результаты тестирования](docs/TESTING.md)
 - [Примеры HTTP-запросов](examples/requests.http)
-- [Реальные HTTP-ответы демонстрации](examples/demo-responses.txt)
+- [Протокол HTTP-ответов демонстрации](examples/demo-responses.txt)
 - [Итоговый отчёт Team 13](docs/REPORT.md)
 
 ## Ограничения
