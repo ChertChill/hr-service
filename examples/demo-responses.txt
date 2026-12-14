@@ -1,136 +1,205 @@
 1. Создание карточек и валидация
+
 POST /vacancies -> 201
 {"vacancy_id":3,"company_id":1,"title":"Дизайнер","specialization":"Design","min_experience_years":1,"salary_budget_max":100000,"status":"open","created_at":"2026-12-12T10:57:43.386642Z","closed_at":null}
 POST /candidates -> 400
 {"details":[{"message":"Укажите непустую строку","field":"name"}],"message":"Некорректные поля: name","error":"VALIDATION_ERROR"}
+
 2. Подбор V1 и V2
+
 GET /vacancies/1/matches -> 200
 [{"candidate_id":1,"name":"Иван","total_score":3,"criteria":[{"criterion":"specialization","score":1,"matched":true,"explanation":"Специализация кандидата «Java» совпадает со специализацией вакансии «Java»"},{"criterion":"experience","score":1,"matched":true,"explanation":"Опыт 4 г. не меньше требуемого минимума 3 г."},{"criterion":"salary","score":1,"matched":true,"explanation":"Ожидания 180000 не превышают бюджет 200000"}]},{"candidate_id":2,"name":"Анна","total_score":2,"criteria":[{"criterion":"specialization","score":1,"matched":true,"explanation":"Специализация кандидата «Java» совпадает со специализацией вакансии «Java»"},{"criterion":"experience","score":0,"matched":false,"explanation":"Опыт 1 г. меньше требуемого минимума 3 г."},{"criterion":"salary","score":1,"matched":true,"explanation":"Ожидания 190000 не превышают бюджет 200000"}]},{"candidate_id":3,"name":"Олег","total_score":0,"criteria":[{"criterion":"specialization","score":0,"matched":false,"explanation":"Специализация кандидата «QA» не совпадает со специализацией вакансии «Java»"},{"criterion":"experience","score":0,"matched":false,"explanation":"Опыт 1 г. меньше требуемого минимума 3 г."},{"criterion":"salary","score":0,"matched":false,"explanation":"Ожидания 230000 превышают бюджет 200000"}]}]
+
 GET /vacancies/2/matches -> 200
 [{"candidate_id":1,"name":"Иван","total_score":1,"criteria":[{"criterion":"specialization","score":0,"matched":false,"explanation":"Специализация кандидата «Java» не совпадает со специализацией вакансии «QA»"},{"criterion":"experience","score":1,"matched":true,"explanation":"Опыт 4 г. не меньше требуемого минимума 2 г."},{"criterion":"salary","score":0,"matched":false,"explanation":"Ожидания 180000 превышают бюджет 150000"}]},{"candidate_id":3,"name":"Олег","total_score":1,"criteria":[{"criterion":"specialization","score":1,"matched":true,"explanation":"Специализация кандидата «QA» совпадает со специализацией вакансии «QA»"},{"criterion":"experience","score":0,"matched":false,"explanation":"Опыт 1 г. меньше требуемого минимума 2 г."},{"criterion":"salary","score":0,"matched":false,"explanation":"Ожидания 230000 превышают бюджет 150000"}]},{"candidate_id":2,"name":"Анна","total_score":0,"criteria":[{"criterion":"specialization","score":0,"matched":false,"explanation":"Специализация кандидата «Java» не совпадает со специализацией вакансии «QA»"},{"criterion":"experience","score":0,"matched":false,"explanation":"Опыт 1 г. меньше требуемого минимума 2 г."},{"criterion":"salary","score":0,"matched":false,"explanation":"Ожидания 190000 превышают бюджет 150000"}]}]
+
 POST /candidates -> 201
 {"candidate_id":4,"name":"Тестовый кандидат","specialization":"Design","experience_years":2,"salary_expectation":90000,"created_at":"2026-12-12T10:57:43.611091Z"}
 3. Предложение и просмотр компанией
+
 POST /vacancies/1/applications -> 201
 {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"proposed","created_at":"2026-12-12T10:57:43.645923Z","updated_at":"2026-12-12T10:57:43.645923Z"}
+
 GET /vacancies/1/applications -> 200
 [{"application_id":1,"candidate_id":1,"status":"proposed","candidate":{"candidate_id":1,"name":"Иван","specialization":"Java","experience_years":4,"salary_expectation":180000,"created_at":"2026-12-12T10:57:43.075743Z"}}]
+
 GET /candidates/1 -> 200
 {"candidate_id":1,"name":"Иван","specialization":"Java","experience_years":4,"salary_expectation":180000,"created_at":"2026-12-12T10:57:43.075743Z"}
+
 4. Отказ с причиной
+
 POST /applications/1/reject -> 400
 {"details":[{"message":"Укажите непустую строку","field":"reason"}],"message":"Некорректное поле: reason","error":"VALIDATION_ERROR"}
+
 GET /applications/1 -> 200
 {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"proposed","created_at":"2026-12-12T10:57:43.645923Z","updated_at":"2026-12-12T10:57:43.645923Z"}
+
 POST /applications/1/reject -> 200
 {"application_id":1,"vacancy_id":1,"candidate_id":1,"status":"rejected","created_at":"2026-12-12T10:57:43.645923Z","updated_at":"2026-12-12T10:57:43.976114Z"}
+
 GET /applications/1/history -> 200
 [{"history_id":1,"application_id":1,"from_status":null,"to_status":"proposed","actor_role":"recruiter","actor_company_id":null,"reason":null,"created_at":"2026-12-12T10:57:43.645923Z"},{"history_id":2,"application_id":1,"from_status":"proposed","to_status":"rejected","actor_role":"company","actor_company_id":1,"reason":"Учебный отказ","created_at":"2026-12-12T10:57:43.976114Z"}]
+
 5. Недопустимый переход
+
 POST /vacancies/1/applications -> 201
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"proposed","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:44.089105Z"}
+
 POST /applications/2/confirm-offer -> 409
 {"details":[],"message":"Недопустимый переход: offer_confirmed возможен только из accepted, текущий статус proposed","error":"CONFLICT"}
+
 GET /applications/2 -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"proposed","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:44.089105Z"}
+
 6. Принятие и офер; повтор без дублей
+
 POST /applications/2/accept -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"accepted","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:44.358784Z"}
+
 POST /applications/2/confirm-offer -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"offer_confirmed","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:44.398923Z"}
+
 POST /applications/2/confirm-offer -> 409
 {"details":[],"message":"Недопустимый переход: offer_confirmed возможен только из accepted, текущий статус offer_confirmed","error":"CONFLICT"}
+
 GET /applications/2/checklist -> 200
 [{"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":false,"completed_at":null},{"item_id":2,"application_id":2,"item_name":"виза","completed":false,"completed_at":null},{"item_id":3,"application_id":2,"item_name":"жильё","completed":false,"completed_at":null},{"item_id":4,"application_id":2,"item_name":"первичное обустройство","completed":false,"completed_at":null}]
+
 GET /applications/2/history -> 200
 [{"history_id":3,"application_id":2,"from_status":null,"to_status":"proposed","actor_role":"recruiter","actor_company_id":null,"reason":null,"created_at":"2026-12-12T10:57:44.089105Z"},{"history_id":4,"application_id":2,"from_status":"proposed","to_status":"accepted","actor_role":"company","actor_company_id":1,"reason":null,"created_at":"2026-12-12T10:57:44.358784Z"},{"history_id":5,"application_id":2,"from_status":"accepted","to_status":"offer_confirmed","actor_role":"company","actor_company_id":1,"reason":null,"created_at":"2026-12-12T10:57:44.398923Z"}]
+
 7. Чек-лист и повторная отметка
+
 POST /applications/2/checklist/1/complete -> 200
 {"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"}
+
 POST /applications/2/checklist/1/complete -> 200
 {"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"}
+
 GET /applications/2/checklist -> 200
 [{"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"},{"item_id":2,"application_id":2,"item_name":"виза","completed":false,"completed_at":null},{"item_id":3,"application_id":2,"item_name":"жильё","completed":false,"completed_at":null},{"item_id":4,"application_id":2,"item_name":"первичное обустройство","completed":false,"completed_at":null}]
+
 8. Раннее закрытие другой вакансии (сценарий ТЗ 9)
+
 POST /vacancies/2/close -> 409
 {"details":[],"message":"Нельзя закрыть вакансию без вышедшего кандидата","error":"CONFLICT"}
+
 9. Проверка прав другой компании (сценарий ТЗ 10)
+
 GET /vacancies/1 -> 403
 {"details":[],"message":"Данные другой компании недоступны","error":"FORBIDDEN"}
+
 GET /vacancies/1/applications -> 403
 {"details":[],"message":"Данные другой компании недоступны","error":"FORBIDDEN"}
+
 GET /candidates/1 -> 403
 {"details":[],"message":"Кандидат не предложен этой компании","error":"FORBIDDEN"}
+
 POST /applications/2/start -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 POST /vacancies/1/close -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 POST /candidates -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 GET /vacancies/1/matches -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 GET /applications/2/checklist -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 POST /applications/2/checklist/1/complete -> 403
 {"details":[],"message":"Операция доступна только роли recruiter","error":"FORBIDDEN"}
+
 POST /applications/2/accept -> 403
 {"details":[],"message":"Операция доступна только роли company","error":"FORBIDDEN"}
+
 POST /applications/2/reject -> 403
 {"details":[],"message":"Операция доступна только роли company","error":"FORBIDDEN"}
+
 POST /applications/2/confirm-offer -> 403
 {"details":[],"message":"Операция доступна только роли company","error":"FORBIDDEN"}
+
 GET /vacancies -> 403
 {"details":[],"message":"Неизвестная компания","error":"FORBIDDEN"}
+
 10. Повторное предложение и ошибочные поля (сценарий ТЗ 11)
+
 POST /vacancies/1/applications -> 409
 {"details":[],"message":"Кандидат уже предложен на эту вакансию","error":"CONFLICT"}
+
 POST /vacancies -> 400
 {"details":[{"message":"Укажите целое неотрицательное число","field":"min_experience_years"}],"message":"Некорректные поля: min_experience_years","error":"VALIDATION_ERROR"}
+
 POST /vacancies/999/applications -> 404
 {"details":[],"message":"Вакансия не найдена","error":"NOT_FOUND"}
+
 POST /vacancies/3/applications -> 404
 {"details":[],"message":"Кандидат не найден","error":"NOT_FOUND"}
+
 POST /vacancies/3/applications -> 201
 {"application_id":3,"vacancy_id":3,"candidate_id":1,"status":"proposed","created_at":"2026-12-12T10:57:45.286790Z","updated_at":"2026-12-12T10:57:45.286790Z"}
+
 11. Выход, закрытие, запрет переходов, доступность чек-листа (сценарий ТЗ 8)
+
 POST /applications/2/start -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"started","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:45.315791Z"}
+
 POST /vacancies/1/close -> 200
 {"vacancy_id":1,"company_id":1,"title":"Java-разработчик","specialization":"Java","min_experience_years":3,"salary_budget_max":200000,"status":"closed","created_at":"2026-12-12T10:57:43.075743Z","closed_at":"2026-12-12T10:57:45.345475Z"}
+
 POST /vacancies/1/applications -> 409
 {"details":[],"message":"Вакансия закрыта","error":"CONFLICT"}
+
 POST /applications/1/accept -> 409
 {"details":[],"message":"Вакансия закрыта","error":"CONFLICT"}
+
 GET /applications/2/checklist -> 200
 [{"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"},{"item_id":2,"application_id":2,"item_name":"виза","completed":false,"completed_at":null},{"item_id":3,"application_id":2,"item_name":"жильё","completed":false,"completed_at":null},{"item_id":4,"application_id":2,"item_name":"первичное обустройство","completed":false,"completed_at":null}]
+
 POST /applications/2/checklist/2/complete -> 200
 {"item_id":2,"application_id":2,"item_name":"виза","completed":true,"completed_at":"2026-12-12T10:57:45.458589Z"}
+
 GET /applications/2/checklist -> 200
 [{"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"},{"item_id":2,"application_id":2,"item_name":"виза","completed":true,"completed_at":"2026-12-12T10:57:45.458589Z"},{"item_id":3,"application_id":2,"item_name":"жильё","completed":false,"completed_at":null},{"item_id":4,"application_id":2,"item_name":"первичное обустройство","completed":false,"completed_at":null}]
+
 GET /vacancies/1/matches -> 409
 {"details":[],"message":"Подбор доступен только для открытой вакансии","error":"CONFLICT"}
+
 GET /vacancies/1/applications -> 200
 [{"application_id":1,"candidate_id":1,"status":"rejected","candidate":{"candidate_id":1,"name":"Иван","specialization":"Java","experience_years":4,"salary_expectation":180000,"created_at":"2026-12-12T10:57:43.075743Z"}},{"application_id":2,"candidate_id":2,"status":"started","candidate":{"candidate_id":2,"name":"Анна","specialization":"Java","experience_years":1,"salary_expectation":190000,"created_at":"2026-12-12T10:57:43.075743Z"}}]
+
 12. Сводки и сохранность
+
 GET /analytics/summary -> 200
 {"applications":{"proposed":1,"accepted":0,"rejected":1,"offer_confirmed":0,"started":1},"vacancies":{"open":2,"closed":1}}
+
 GET /analytics/summary -> 200
 {"applications":{"proposed":0,"accepted":0,"rejected":0,"offer_confirmed":0,"started":0},"vacancies":{"open":1,"closed":0}}
+
 GET /analytics/vacancies -> 200
 [{"vacancy_id":1,"application_count":2},{"vacancy_id":2,"application_count":0},{"vacancy_id":3,"application_count":1}]
+
 GET /vacancies/1/applications/export.csv -> 200
 application_id,candidate_id,candidate_name,status
 1,1,"Иван","rejected"
 2,2,"Анна","started"
 
-Снимок всех таблиц и последовательностей после перезапуска PostgreSQL совпал.
-Снимок всех таблиц и последовательностей после перезапуска приложения совпал.
+- Снимок всех таблиц и последовательностей после перезапуска PostgreSQL совпал.
+- Снимок всех таблиц и последовательностей после перезапуска приложения совпал.
+
 GET /vacancies/1 -> 200
 {"vacancy_id":1,"company_id":1,"title":"Java-разработчик","specialization":"Java","min_experience_years":3,"salary_budget_max":200000,"status":"closed","created_at":"2026-12-12T10:57:43.075743Z","closed_at":"2026-12-12T10:57:45.345475Z"}
+
 GET /applications/2 -> 200
 {"application_id":2,"vacancy_id":1,"candidate_id":2,"status":"started","created_at":"2026-12-12T10:57:44.089105Z","updated_at":"2026-12-12T10:57:45.315791Z"}
+
 GET /applications/2/history -> 200
 [{"history_id":3,"application_id":2,"from_status":null,"to_status":"proposed","actor_role":"recruiter","actor_company_id":null,"reason":null,"created_at":"2026-12-12T10:57:44.089105Z"},{"history_id":4,"application_id":2,"from_status":"proposed","to_status":"accepted","actor_role":"company","actor_company_id":1,"reason":null,"created_at":"2026-12-12T10:57:44.358784Z"},{"history_id":5,"application_id":2,"from_status":"accepted","to_status":"offer_confirmed","actor_role":"company","actor_company_id":1,"reason":null,"created_at":"2026-12-12T10:57:44.398923Z"},{"history_id":7,"application_id":2,"from_status":"offer_confirmed","to_status":"started","actor_role":"recruiter","actor_company_id":null,"reason":null,"created_at":"2026-12-12T10:57:45.315791Z"}]
+
 GET /applications/2/checklist -> 200
 [{"item_id":1,"application_id":2,"item_name":"разрешение на работу","completed":true,"completed_at":"2026-12-12T10:57:44.719290Z"},{"item_id":2,"application_id":2,"item_name":"виза","completed":true,"completed_at":"2026-12-12T10:57:45.458589Z"},{"item_id":3,"application_id":2,"item_name":"жильё","completed":false,"completed_at":null},{"item_id":4,"application_id":2,"item_name":"первичное обустройство","completed":false,"completed_at":null}]
-Все HTTP-проверки завершены.
+
+- Все HTTP-проверки завершены.
