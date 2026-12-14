@@ -12,6 +12,11 @@ import java.sql.Statement;
 import java.time.Instant;
 
 public final class Database {
+    @FunctionalInterface
+    public interface SqlWork<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
     private final String url;
     private final String user;
     private final String password;
@@ -24,6 +29,27 @@ public final class Database {
     }
 
     public Connection connect() throws SQLException { return DriverManager.getConnection(url, user, password); }
+
+    public <T> T read(SqlWork<T> work) throws SQLException {
+        try (Connection connection = connect()) {
+            return work.run(connection);
+        }
+    }
+
+    // Все записи одной операции используют одно соединение и фиксируются вместе.
+    public <T> T write(SqlWork<T> work) throws SQLException {
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try {
+                T result = work.run(connection);
+                connection.commit();
+                return result;
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
 
     // Создание схемы, миграция и начальные данные фиксируются одной транзакцией.
     public void initialize(boolean reset) throws SQLException, IOException {

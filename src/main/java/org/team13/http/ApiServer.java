@@ -17,7 +17,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.team13.db.Database;
 import org.team13.security.Actor;
-import org.team13.service.HiringService;
+import org.team13.service.AnalyticsService;
+import org.team13.service.ApplicationService;
+import org.team13.service.CandidateService;
+import org.team13.service.RelocationService;
+import org.team13.service.VacancyService;
 
 public final class ApiServer implements AutoCloseable {
     @FunctionalInterface private interface Action { Object run(Actor actor, Matcher path, String body) throws SQLException; }
@@ -31,30 +35,34 @@ public final class ApiServer implements AutoCloseable {
 
     public ApiServer(Database db, int port) throws IOException {
         this.db = db;
-        HiringService service = new HiringService(db);
+        VacancyService vacancies = new VacancyService(db);
+        CandidateService candidates = new CandidateService(db);
+        ApplicationService applications = new ApplicationService(db);
+        RelocationService relocation = new RelocationService(db);
+        AnalyticsService analytics = new AnalyticsService(db);
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(executor);
         // Описание маршрута связывает метод, путь и код успеха с вызовом сервиса.
-        add("GET", "/vacancies", 200, (a,p,b) -> service.vacancies(a));
-        add("POST", "/vacancies", 201, (a,p,b) -> service.createVacancy(a,b));
-        add("GET", "/vacancies/(\\d+)", 200, (a,p,b) -> service.vacancy(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/matches", 200, (a,p,b) -> service.matches(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/applications", 200, (a,p,b) -> service.applications(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/applications/export\\.csv", 200, (a,p,b) -> new Csv(service.exportCsv(a, number(p.group(1)))));
-        add("POST", "/vacancies/(\\d+)/applications", 201, (a,p,b) -> service.propose(a, number(p.group(1)), b));
-        add("POST", "/vacancies/(\\d+)/close", 200, (a,p,b) -> service.close(a, number(p.group(1))));
-        add("GET", "/candidates", 200, (a,p,b) -> service.candidates(a));
-        add("POST", "/candidates", 201, (a,p,b) -> service.createCandidate(a,b));
-        add("GET", "/candidates/(\\d+)", 200, (a,p,b) -> service.candidate(a, number(p.group(1))));
-        add("GET", "/applications/(\\d+)", 200, (a,p,b) -> service.application(a, number(p.group(1))));
+        add("GET", "/vacancies", 200, (a,p,b) -> vacancies.list(a));
+        add("POST", "/vacancies", 201, (a,p,b) -> vacancies.create(a,b));
+        add("GET", "/vacancies/(\\d+)", 200, (a,p,b) -> vacancies.get(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/matches", 200, (a,p,b) -> vacancies.matches(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/applications", 200, (a,p,b) -> applications.listByVacancy(a, number(p.group(1))));
+        add("GET", "/vacancies/(\\d+)/applications/export\\.csv", 200, (a,p,b) -> new Csv(applications.exportCsv(a, number(p.group(1)))));
+        add("POST", "/vacancies/(\\d+)/applications", 201, (a,p,b) -> applications.propose(a, number(p.group(1)), b));
+        add("POST", "/vacancies/(\\d+)/close", 200, (a,p,b) -> vacancies.close(a, number(p.group(1))));
+        add("GET", "/candidates", 200, (a,p,b) -> candidates.list(a));
+        add("POST", "/candidates", 201, (a,p,b) -> candidates.create(a,b));
+        add("GET", "/candidates/(\\d+)", 200, (a,p,b) -> candidates.get(a, number(p.group(1))));
+        add("GET", "/applications/(\\d+)", 200, (a,p,b) -> applications.get(a, number(p.group(1))));
         for (String action : List.of("accept", "reject", "confirm-offer", "start")) {
-            add("POST", "/applications/(\\d+)/" + action, 200, (a,p,b) -> service.transition(a, number(p.group(1)), action, b));
+            add("POST", "/applications/(\\d+)/" + action, 200, (a,p,b) -> applications.transition(a, number(p.group(1)), action, b));
         }
-        add("GET", "/applications/(\\d+)/history", 200, (a,p,b) -> service.history(a, number(p.group(1))));
-        add("GET", "/applications/(\\d+)/checklist", 200, (a,p,b) -> service.checklist(a, number(p.group(1))));
-        add("POST", "/applications/(\\d+)/checklist/(\\d+)/complete", 200, (a,p,b) -> service.complete(a, number(p.group(1)), number(p.group(2))));
-        add("GET", "/analytics/summary", 200, (a,p,b) -> service.summary(a));
-        add("GET", "/analytics/vacancies", 200, (a,p,b) -> service.vacancyAnalytics(a));
+        add("GET", "/applications/(\\d+)/history", 200, (a,p,b) -> applications.history(a, number(p.group(1))));
+        add("GET", "/applications/(\\d+)/checklist", 200, (a,p,b) -> relocation.checklist(a, number(p.group(1))));
+        add("POST", "/applications/(\\d+)/checklist/(\\d+)/complete", 200, (a,p,b) -> relocation.complete(a, number(p.group(1)), number(p.group(2))));
+        add("GET", "/analytics/summary", 200, (a,p,b) -> analytics.summary(a));
+        add("GET", "/analytics/vacancies", 200, (a,p,b) -> analytics.byVacancy(a));
         server.createContext("/", this::handle);
     }
 
