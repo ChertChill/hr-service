@@ -25,6 +25,7 @@ public final class Database {
 
     public Connection connect() throws SQLException { return DriverManager.getConnection(url, user, password); }
 
+    // Создание схемы, миграция и начальные данные фиксируются одной транзакцией.
     public void initialize(boolean reset) throws SQLException, IOException {
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
@@ -52,6 +53,7 @@ public final class Database {
         }
     }
 
+    // CREATE TABLE IF NOT EXISTS не меняет тип столбца в уже существующей таблице.
     private static void widenLegacySalaryColumns(Connection connection) throws SQLException {
         for (String[] column : new String[][]{
                 {"vacancies", "salary_budget_max"},
@@ -81,6 +83,7 @@ public final class Database {
         }
     }
 
+    // Учебные записи заполняют только пустые таблицы и не перезаписывают сохранённые карточки.
     private static void seed(Connection c) throws SQLException {
         if (empty(c, "companies")) {
             try (PreparedStatement s = c.prepareStatement("INSERT INTO companies(name) VALUES (?)")) {

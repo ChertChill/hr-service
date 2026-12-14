@@ -3,6 +3,7 @@ package org.team13.http;
 import java.util.List;
 import java.util.Map;
 
+/** Ошибка с HTTP-статусом и машиночитаемым кодом для единого формата ответа API. */
 public class ApiException extends RuntimeException {
     private final int status;
     private final String code;

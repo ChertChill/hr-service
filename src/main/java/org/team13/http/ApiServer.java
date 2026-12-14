@@ -34,6 +34,7 @@ public final class ApiServer implements AutoCloseable {
         HiringService service = new HiringService(db);
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(executor);
+        // Описание маршрута связывает метод, путь и код успеха с вызовом сервиса.
         add("GET", "/vacancies", 200, (a,p,b) -> service.vacancies(a));
         add("POST", "/vacancies", 201, (a,p,b) -> service.createVacancy(a,b));
         add("GET", "/vacancies/(\\d+)", 200, (a,p,b) -> service.vacancy(a, number(p.group(1))));
@@ -84,11 +85,13 @@ public final class ApiServer implements AutoCloseable {
                 send(exchange, route.status, route.action.run(actor, match, body));
                 return;
             }
+            // Известный путь с неверным HTTP-методом даёт 405, неизвестный путь — 404.
             if (knownPath) throw new ApiException(405, "METHOD_NOT_ALLOWED", "Метод не поддерживается");
             throw new NotFoundException("Маршрут не найден");
         } catch (ApiException exception) {
             send(exchange, exception.status(), Map.of("error", exception.code(), "message", exception.getMessage(), "details", exception.details()));
         } catch (Exception exception) {
+            // Сообщение JDBC может содержать данные строки, поэтому клиент получает общий текст.
             System.err.println("Ошибка обработки запроса: " + exception.getClass().getSimpleName());
             send(exchange, 500, Map.of("error", "INTERNAL_ERROR", "message", "Внутренняя ошибка сервера", "details", List.of()));
         } finally { exchange.close(); }

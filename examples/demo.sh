@@ -47,6 +47,7 @@ start_managed() {
   exit 1
 }
 
+# Фиксированный порядок позволяет сравнить снимки строк и последовательностей после перезапуска.
 snapshot_tables() {
   local table key rows
   for table in companies vacancies candidates applications application_history relocation_items; do

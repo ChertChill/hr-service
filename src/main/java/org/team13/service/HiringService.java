@@ -30,11 +30,13 @@ import org.team13.repository.HiringRepository;
 import org.team13.security.Actor;
 
 public final class HiringService {
+    // BigDecimal сохраняет точное значение зарплаты при разборе JSON.
     private static final ObjectMapper JSON = new ObjectMapper()
         .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     private static final List<String> ITEMS = List.of("разрешение на работу", "виза", "жильё", "первичное обустройство");
+    // Физические пределы PostgreSQL NUMERIC для целой и дробной частей.
     private static final int MAX_NUMERIC_INTEGER_DIGITS = 131072;
     private static final int MAX_NUMERIC_FRACTIONAL_DIGITS = 16383;
     private final Database db;
@@ -47,6 +49,7 @@ public final class HiringService {
         try (Connection c = db.connect()) { return work.run(c); }
     }
 
+    // Все записи одной операции используют одно соединение и фиксируются вместе.
     private <T> T write(Work<T> work) throws SQLException {
         try (Connection c = db.connect()) {
             c.setAutoCommit(false);
@@ -73,6 +76,7 @@ public final class HiringService {
 
     private static int years(JsonNode node, String field) {
         JsonNode value = node.get(field);
+        // Проверяем тип до чтения числа, иначе дробная часть могла бы потеряться.
         if (value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 0)
             throw new ValidationException(field, "Укажите целое неотрицательное число");
         return value.intValue();
@@ -111,6 +115,7 @@ public final class HiringService {
     private static Application application(Connection c, long id, Actor actor, boolean lock) throws SQLException {
         Application application = HiringRepository.application(c, id, lock);
         if (application == null) throw new NotFoundException("Кандидатура не найдена");
+        // Владелец кандидатуры определяется через связанную вакансию.
         vacancy(c, application.vacancyId(), actor, false);
         return application;
     }
@@ -133,6 +138,7 @@ public final class HiringService {
         return write(c -> {
             long newId;
             try (PreparedStatement s = c.prepareStatement("INSERT INTO vacancies(company_id,title,specialization,min_experience_years,salary_budget_max,status,created_at) VALUES (?,?,?,?,?,'open',?)", Statement.RETURN_GENERATED_KEYS)) {
+                // Компания берётся из проверенного контекста запроса.
                 s.setLong(1, actor.companyId()); s.setString(2, title); s.setString(3, spec); s.setInt(4, experience);
                 s.setBigDecimal(5, salary); s.setString(6, Instant.now().toString()); newId = HiringRepository.insertId(s);
             }
@@ -206,6 +212,7 @@ public final class HiringService {
     public Application propose(Actor actor, long vacancyId, String raw) throws SQLException {
         actor.require("recruiter");
         return write(c -> {
+            // Та же строка блокируется при закрытии, чтобы не добавить предложение в закрытую вакансию.
             Vacancy vacancy = vacancy(c, vacancyId, actor, true);
             JsonNode node = body(raw);
             long candidateId = id(node, "candidate_id");
@@ -231,6 +238,7 @@ public final class HiringService {
         actor.require("start".equals(action) ? "recruiter" : "company");
         return write(c -> {
             Application initial = application(c, id, actor, false);
+            // Сначала блокируем вакансию, затем повторно читаем кандидатуру с блокировкой.
             Vacancy vacancy = vacancy(c, initial.vacancyId(), actor, true);
             Application current = application(c, id, actor, true);
             String reason = "reject".equals(action) ? text(body(raw), "reason") : null;
@@ -243,6 +251,7 @@ public final class HiringService {
                 if (s.executeUpdate() != 1) throw new ConflictException("Статус изменился параллельно");
             }
             history(c, id, current.status(), target, actor, reason, now);
+            // Если создание пункта не удалось, write откатит статус, историю и остальные пункты.
             if ("confirm-offer".equals(action)) {
                 try (PreparedStatement s = c.prepareStatement("INSERT INTO relocation_items(application_id,item_name,completed) VALUES (?,?,FALSE)")) {
                     for (String item : ITEMS) { s.setLong(1, id); s.setString(2, item); s.executeUpdate(); }
@@ -319,11 +328,13 @@ public final class HiringService {
     public Map<String, Object> complete(Actor actor, long applicationId, long itemId) throws SQLException {
         actor.require("recruiter");
         return write(c -> {
+            // Рекрутер может отметить пункт и после закрытия вакансии.
             application(c, applicationId, actor, false);
             Map<String, Object> item = checklistRows(c, applicationId).stream()
                 .filter(row -> ((Long) row.get("item_id")) == itemId).findFirst()
                 .orElseThrow(() -> new NotFoundException("Пункт чек-листа не найден"));
             if (!(Boolean) item.get("completed")) {
+                // Условие в UPDATE сохраняет дату первой отметки при повторных запросах.
                 try (PreparedStatement s = c.prepareStatement("UPDATE relocation_items SET completed=TRUE, completed_at=? WHERE item_id=? AND completed=FALSE")) {
                     s.setString(1, Instant.now().toString()); s.setLong(2, itemId); s.executeUpdate();
                 }
@@ -335,6 +346,7 @@ public final class HiringService {
     public Map<String, Object> summary(Actor actor) throws SQLException {
         return read(c -> {
             Map<String, Long> vacancies = new LinkedHashMap<>(), applications = new LinkedHashMap<>();
+            // SQL вернёт только встречающиеся статусы. В ответе нужны и нулевые счётчики.
             for (String status : List.of("open", "closed")) vacancies.put(status, 0L);
             for (String status : List.of("proposed", "accepted", "rejected", "offer_confirmed", "started")) applications.put(status, 0L);
             String vacancySql = "SELECT status, COUNT(*) n FROM vacancies" + (actor.companyId() == null ? "" : " WHERE company_id=?") + " GROUP BY status";
@@ -353,6 +365,7 @@ public final class HiringService {
     }
 
     public String exportCsv(Actor actor, long vacancyId) throws SQLException {
+        // Выгрузка использует тот же список и проверку владельца, что и JSON.
         List<Map<String, Object>> rows = applications(actor, vacancyId);
         StringBuilder csv = new StringBuilder("application_id,candidate_id,candidate_name,status\n");
         for (Map<String, Object> row : rows) {
@@ -370,6 +383,7 @@ public final class HiringService {
     public List<Map<String, Object>> vacancyAnalytics(Actor actor) throws SQLException {
         return read(c -> {
             List<Map<String, Object>> result = new ArrayList<>();
+            // LEFT JOIN оставляет в списке вакансии без предложений.
             String sql = "SELECT v.vacancy_id, COUNT(a.application_id) n FROM vacancies v LEFT JOIN applications a ON a.vacancy_id=v.vacancy_id" +
                 (actor.companyId() == null ? "" : " WHERE v.company_id=?") + " GROUP BY v.vacancy_id ORDER BY v.vacancy_id";
             try (PreparedStatement s = c.prepareStatement(sql)) {

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+/** Рассчитывает оценку по данным карточек, без запросов в БД и изменения статусов. */
 public final class Matcher {
     private Matcher() {}
 
@@ -27,6 +28,7 @@ public final class Matcher {
             result.add(new Match(candidate.candidateId(), candidate.name(),
                 (spec ? 1 : 0) + (experience ? 1 : 0) + (salary ? 1 : 0), criteria));
         }
+        // При равных баллах ТЗ требует возрастания ID кандидата.
         result.sort(Comparator.comparingInt(Match::totalScore).reversed().thenComparingLong(Match::candidateId));
         return result;
     }
