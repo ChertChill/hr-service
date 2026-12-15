@@ -14,10 +14,28 @@ public final class Main {
         boolean reset = Boolean.parseBoolean(setting("APP_RESET_DB", "false"));
         for (String arg : args) if ("--reset".equals(arg)) reset = true;
         Database db = new Database(url, user, password);
-        db.initialize(reset);
-        ApiServer server = new ApiServer(db, port);
-        Runtime.getRuntime().addShutdownHook(new Thread(server::close));
-        server.start();
+        ApiServer server;
+        try {
+            db.initialize(reset);
+            server = new ApiServer(db, port);
+        } catch (Exception | Error failure) {
+            db.close();
+            throw failure;
+        }
+        Runnable shutdown = () -> {
+            try {
+                server.close();
+            } finally {
+                db.close();
+            }
+        };
+        try {
+            server.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(shutdown, "hiring-shutdown"));
+        } catch (RuntimeException | Error failure) {
+            shutdown.run();
+            throw failure;
+        }
         System.out.println("Team13 Hiring Service API: http://localhost:" + server.port());
     }
 

@@ -35,14 +35,16 @@ public final class ApplicationService {
     public List<Map<String, Object>> listByVacancy(Actor actor, long vacancyId) throws SQLException {
         return db.read(c -> {
             requireVacancy(c, vacancyId, actor, false);
-            List<Map<String, Object>> result = new ArrayList<>();
-            for (Application a : HiringRepository.applications(c, vacancyId)) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("application_id", a.applicationId()); row.put("candidate_id", a.candidateId()); row.put("status", a.status());
-                row.put("candidate", HiringRepository.candidate(c, a.candidateId()));
-                result.add(row);
-            }
-            return result;
+            return HiringRepository.applicationsWithCandidates(c, vacancyId).stream()
+                .<Map<String, Object>>map(application -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("application_id", application.applicationId());
+                    row.put("candidate_id", application.candidate().candidateId());
+                    row.put("status", application.status());
+                    row.put("candidate", application.candidate());
+                    return row;
+                })
+                .toList();
         });
     }
 

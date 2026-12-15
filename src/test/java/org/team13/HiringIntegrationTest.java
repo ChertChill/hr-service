@@ -37,6 +37,7 @@ class HiringIntegrationTest {
     }
 
     @AfterEach void dropTestSchema() throws Exception {
+        if (db != null) db.close();
         if (fixture != null) fixture.close();
     }
 
@@ -223,6 +224,7 @@ class HiringIntegrationTest {
             assertEquals(json.readTree("{\"vacancies\":{\"open\":1,\"closed\":0},\"applications\":{\"proposed\":0,\"accepted\":0,\"rejected\":0,\"offer_confirmed\":0,\"started\":0}}"), companySummary);
 
             server.close();
+            db.close();
             start(false);
             assertEquals("closed", ok(200, "GET", "/vacancies/1", "recruiter", 0, null).get("status").asText());
             assertEquals("started", ok(200, "GET", "/applications/" + second, "recruiter", 0, null).get("status").asText());

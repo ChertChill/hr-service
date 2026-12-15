@@ -4,31 +4,28 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 
-public final class Database {
+public final class Database implements AutoCloseable {
     @FunctionalInterface
     public interface SqlWork<T> {
         T run(Connection connection) throws SQLException;
     }
 
-    private final String url;
-    private final String user;
-    private final String password;
+    private final PgConnectionPool pool;
 
     public Database(String url, String user, String password) {
         if (!url.startsWith("jdbc:postgresql:")) throw new IllegalArgumentException("Нужен JDBC URL PostgreSQL");
-        this.url = url;
-        this.user = user;
-        this.password = password;
+        pool = new PgConnectionPool(url, user, password);
     }
 
-    public Connection connect() throws SQLException { return DriverManager.getConnection(url, user, password); }
+    public Connection connect() throws SQLException { return pool.connect(); }
+
+    @Override public void close() { pool.close(); }
 
     public <T> T read(SqlWork<T> work) throws SQLException {
         try (Connection connection = connect()) {

@@ -90,6 +90,8 @@ class ChecklistPersistenceTest {
             server.close(); server = null;
 
             // Main при каждом запуске снова вызывает initialize(false).
+            db.close();
+            db = fixture.database();
             db.initialize(false);
             startServer();
             assertEquals(beforeRestart, snapshot(), "Все значения строк и полей БД должны совпадать");
@@ -103,6 +105,7 @@ class ChecklistPersistenceTest {
             assertEquals("Учебный отказ", ok(200, "GET", "/applications/" + rejected + "/history", "recruiter", 0, null).get(1).get("reason").asText());
         } finally {
             if (server != null) server.close();
+            if (db != null) db.close();
             fixture.close();
         }
     }

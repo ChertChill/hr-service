@@ -11,6 +11,8 @@ import org.team13.domain.Candidate;
 import org.team13.domain.Vacancy;
 
 public final class HiringRepository {
+    public record ApplicationCandidate(long applicationId, String status, Candidate candidate) {}
+
     private HiringRepository() {}
 
     public static Vacancy vacancy(Connection c, long id, boolean lock) throws SQLException {
@@ -55,12 +57,21 @@ public final class HiringRepository {
         }
     }
 
-    public static List<Application> applications(Connection c, long vacancyId) throws SQLException {
-        try (PreparedStatement s = c.prepareStatement("SELECT * FROM applications WHERE vacancy_id=? ORDER BY application_id")) {
+    public static List<ApplicationCandidate> applicationsWithCandidates(Connection c, long vacancyId) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("""
+                SELECT a.application_id, a.status, c.candidate_id, c.name, c.specialization,
+                       c.experience_years, c.salary_expectation, c.created_at
+                FROM applications a
+                JOIN candidates c ON c.candidate_id = a.candidate_id
+                WHERE a.vacancy_id = ?
+                ORDER BY a.application_id
+                """)) {
             s.setLong(1, vacancyId);
             try (ResultSet r = s.executeQuery()) {
-                List<Application> result = new ArrayList<>();
-                while (r.next()) result.add(application(r));
+                List<ApplicationCandidate> result = new ArrayList<>();
+                while (r.next()) {
+                    result.add(new ApplicationCandidate(r.getLong("application_id"), r.getString("status"), candidate(r)));
+                }
                 return result;
             }
         }
