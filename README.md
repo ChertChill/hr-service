@@ -4,7 +4,6 @@
 
 ## Требования
 
-- Git для скачивания исходников.
 - JDK 17 или новее и Maven (проверено с Maven 3.10.2).
 - Docker с командой `docker compose` для отдельного запуска PostgreSQL.
 - Для `examples/demo.sh`: Bash, curl и Python 3.
