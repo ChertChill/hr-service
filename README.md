@@ -123,7 +123,7 @@ DEMO_MANAGED=true bash examples/demo.sh
 - [Результаты тестирования](docs/TESTING.md)
 - [Примеры HTTP-запросов](examples/requests.http)
 - [Протокол HTTP-ответов демонстрации](examples/demo-responses.txt)
-- [Итоговый отчёт Team 13](docs/REPORT.md)
+- [Итоговый отчёт Team 13](https://docs.google.com/document/d/1LDdeL00RhepTXzwgubL4MAs23RGz-1CD/edit?usp=sharing&rtpof=true&sd=true)
 
 ## Ограничения
 
