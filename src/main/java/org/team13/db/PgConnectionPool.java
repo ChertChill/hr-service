@@ -16,7 +16,6 @@ import javax.sql.PooledConnection;
 import org.postgresql.ds.PGPooledConnection;
 
 final class PgConnectionPool implements AutoCloseable {
-    private static final int MAX_CONNECTIONS = 10;
     private static final long WAIT_TIMEOUT = TimeUnit.SECONDS.toNanos(30);
     private static final long VALIDATE_AFTER = TimeUnit.SECONDS.toNanos(1);
 
@@ -25,14 +24,16 @@ final class PgConnectionPool implements AutoCloseable {
     private final String url;
     private final String user;
     private final String password;
+    private final int maxConnections;
     private final Deque<IdleConnection> idle = new ArrayDeque<>();
     private int size;
     private boolean closed;
 
-    PgConnectionPool(String url, String user, String password) {
+    PgConnectionPool(String url, String user, String password, int maxConnections) {
         this.url = url;
         this.user = user;
         this.password = password;
+        this.maxConnections = maxConnections;
     }
 
     Connection connect() throws SQLException {
@@ -68,7 +69,7 @@ final class PgConnectionPool implements AutoCloseable {
 
     // A null result reserves capacity for a new physical connection.
     private synchronized IdleConnection reserve(long deadline) throws SQLException {
-        while (!closed && idle.isEmpty() && size == MAX_CONNECTIONS) {
+        while (!closed && idle.isEmpty() && size == maxConnections) {
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) throw new SQLTransientConnectionException("Истекло время ожидания соединения с PostgreSQL");
             try {

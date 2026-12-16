@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import org.team13.http.ValidationException;
+import org.team13.http.exceptions.ValidationException;
 
 final class RequestFields {
     private static final ObjectMapper JSON = new ObjectMapper()

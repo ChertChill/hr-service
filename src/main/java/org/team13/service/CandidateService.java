@@ -18,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 import org.team13.db.Database;
 import org.team13.domain.Candidate;
-import org.team13.http.ForbiddenException;
-import org.team13.http.NotFoundException;
-import org.team13.http.ValidationException;
+import org.team13.http.exceptions.ForbiddenException;
+import org.team13.http.exceptions.NotFoundException;
+import org.team13.http.exceptions.ValidationException;
 import org.team13.repository.HiringRepository;
 import org.team13.security.Actor;
 

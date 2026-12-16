@@ -8,9 +8,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Instant;
 
 public final class Database implements AutoCloseable {
+    public static final int DEFAULT_POOL_SIZE = 10;
+
     @FunctionalInterface
     public interface SqlWork<T> {
         T run(Connection connection) throws SQLException;
@@ -19,8 +20,17 @@ public final class Database implements AutoCloseable {
     private final PgConnectionPool pool;
 
     public Database(String url, String user, String password) {
-        if (!url.startsWith("jdbc:postgresql:")) throw new IllegalArgumentException("Нужен JDBC URL PostgreSQL");
-        pool = new PgConnectionPool(url, user, password);
+        this(url, user, password, DEFAULT_POOL_SIZE);
+    }
+
+    public Database(String url, String user, String password, int poolSize) {
+        if (!url.startsWith("jdbc:postgresql:")) {
+            throw new IllegalArgumentException("Нужен JDBC URL PostgreSQL");
+        }
+        if (poolSize < 1) {
+            throw new IllegalArgumentException("Размер пула PostgreSQL должен быть положительным");
+        }
+        pool = new PgConnectionPool(url, user, password, poolSize);
     }
 
     public Connection connect() throws SQLException { return pool.connect(); }
@@ -65,7 +75,7 @@ public final class Database implements AutoCloseable {
                     }
                 }
                 widenLegacySalaryColumns(connection);
-                seed(connection);
+                DemoData.seed(connection);
                 connection.commit();
             } catch (SQLException | IOException | RuntimeException exception) {
                 connection.rollback();
@@ -95,41 +105,5 @@ public final class Database implements AutoCloseable {
                 }
             }
         }
-    }
-
-    private static boolean empty(Connection c, String table) throws SQLException {
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT COUNT(*) FROM " + table)) {
-            r.next(); return r.getLong(1) == 0;
-        }
-    }
-
-    private static void seed(Connection c) throws SQLException {
-        if (empty(c, "companies")) {
-            try (PreparedStatement s = c.prepareStatement("INSERT INTO companies(name) VALUES (?)")) {
-                for (String name : new String[]{"Альфа", "Бета"}) { s.setString(1, name); s.executeUpdate(); }
-            }
-        }
-        String now = Instant.now().toString();
-        if (empty(c, "vacancies")) {
-            try (PreparedStatement s = c.prepareStatement("INSERT INTO vacancies(company_id,title,specialization,min_experience_years,salary_budget_max,status,created_at) VALUES (?,?,?,?,?,'open',?)")) {
-                vacancy(s, 1, "Java-разработчик", "Java", 3, 200000, now);
-                vacancy(s, 2, "QA-инженер", "QA", 2, 150000, now);
-            }
-        }
-        if (empty(c, "candidates")) {
-            try (PreparedStatement s = c.prepareStatement("INSERT INTO candidates(name,specialization,experience_years,salary_expectation,created_at) VALUES (?,?,?,?,?)")) {
-                candidate(s, "Иван", "Java", 4, 180000, now);
-                candidate(s, "Анна", "Java", 1, 190000, now);
-                candidate(s, "Олег", "QA", 1, 230000, now);
-            }
-        }
-    }
-
-    private static void vacancy(PreparedStatement s, long company, String title, String spec, int years, int salary, String now) throws SQLException {
-        s.setLong(1, company); s.setString(2, title); s.setString(3, spec); s.setInt(4, years); s.setInt(5, salary); s.setString(6, now); s.executeUpdate();
-    }
-
-    private static void candidate(PreparedStatement s, String name, String spec, int years, int salary, String now) throws SQLException {
-        s.setString(1, name); s.setString(2, spec); s.setInt(3, years); s.setInt(4, salary); s.setString(5, now); s.executeUpdate();
     }
 }

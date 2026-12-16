@@ -11,11 +11,16 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.team13.db.Database;
+import org.team13.http.exceptions.ApiException;
+import org.team13.http.exceptions.NotFoundException;
+import org.team13.http.exceptions.ValidationException;
 import org.team13.security.Actor;
 import org.team13.service.AnalyticsService;
 import org.team13.service.ApplicationService;
@@ -24,22 +29,31 @@ import org.team13.service.RelocationService;
 import org.team13.service.VacancyService;
 
 public final class ApiServer implements AutoCloseable {
+    public static final int DEFAULT_HTTP_THREADS = 8;
+    public static final int DEFAULT_HTTP_QUEUE_SIZE = 64;
+
     @FunctionalInterface private interface Action { Object run(Actor actor, Matcher path, String body) throws SQLException; }
     private record Route(String method, Pattern path, int status, Action action) {}
     private record Csv(String value) {}
     private final HttpServer server;
-    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final ExecutorService executor;
     private final Database db;
     private final ObjectMapper json = new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
     private final List<Route> routes = new ArrayList<>();
 
     public ApiServer(Database db, int port) throws IOException {
+        this(db, port, DEFAULT_HTTP_THREADS, DEFAULT_HTTP_QUEUE_SIZE);
+    }
+
+    public ApiServer(Database db, int port, int threads, int queueSize) throws IOException {
         this.db = db;
         VacancyService vacancies = new VacancyService(db);
         CandidateService candidates = new CandidateService(db);
         ApplicationService applications = new ApplicationService(db);
         RelocationService relocation = new RelocationService(db);
         AnalyticsService analytics = new AnalyticsService(db);
+        executor = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(queueSize), new ThreadPoolExecutor.CallerRunsPolicy());
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(executor);
         add("GET", "/vacancies", 200, (a,p,b) -> vacancies.list(a));
@@ -71,7 +85,13 @@ public final class ApiServer implements AutoCloseable {
 
     public void start() { server.start(); }
     public int port() { return server.getAddress().getPort(); }
-    @Override public void close() { server.stop(0); executor.shutdownNow(); }
+    @Override public void close() {
+        try {
+            server.stop(0);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 
     private static long number(String raw) {
         try { return Long.parseLong(raw); }

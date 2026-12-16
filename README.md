@@ -47,12 +47,17 @@ java -jar target/hr-service-1.0.0.jar
 | Настройка | Значение по умолчанию | Назначение |
 |---|---|---|
 | `APP_PORT` | `8080` | HTTP-порт; `0` выбирает свободный порт для тестов |
+| `APP_HTTP_THREADS` | `8` | Число рабочих потоков HTTP-пула |
+| `APP_HTTP_QUEUE_SIZE` | `64` | Максимум задач в очереди HTTP-пула |
 | `DB_URL` | `jdbc:postgresql://localhost:55432/team13` | JDBC URL PostgreSQL |
 | `DB_USER` | `team13` | Пользователь БД |
 | `DB_PASSWORD` | `team13` | Пароль в локальной учебной конфигурации |
+| `DB_POOL_SIZE` | `10` | Максимум соединений с PostgreSQL |
 | `APP_RESET_DB` | `false` | Сброс таблиц текущей схемы при запуске |
 
 Пример другого порта БД: `DB_URL=jdbc:postgresql://localhost:55433/team13 java -jar target/hr-service-1.0.0.jar`.
+
+При заполнении очереди HTTP-пула следующую задачу временно выполняет поток диспетчера HTTP.
 
 ## 4. Учебные данные и доступ
 

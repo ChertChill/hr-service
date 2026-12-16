@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.team13.db.Database;
-import org.team13.http.NotFoundException;
+import org.team13.http.exceptions.NotFoundException;
 import org.team13.security.Actor;
 
 public final class RelocationService {

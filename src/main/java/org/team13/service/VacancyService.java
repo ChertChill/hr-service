@@ -20,8 +20,8 @@ import java.util.Map;
 import org.team13.db.Database;
 import org.team13.domain.Matcher;
 import org.team13.domain.Vacancy;
-import org.team13.http.ConflictException;
-import org.team13.http.ValidationException;
+import org.team13.http.exceptions.ConflictException;
+import org.team13.http.exceptions.ValidationException;
 import org.team13.repository.HiringRepository;
 import org.team13.security.Actor;
 

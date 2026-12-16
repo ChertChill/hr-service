@@ -1,4 +1,4 @@
-package org.team13.http;
+package org.team13.http.exceptions;
 
 import java.util.List;
 import java.util.Map;

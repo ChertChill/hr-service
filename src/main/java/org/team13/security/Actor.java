@@ -6,8 +6,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.team13.db.Database;
-import org.team13.http.ForbiddenException;
-import org.team13.http.ValidationException;
+import org.team13.http.exceptions.ForbiddenException;
+import org.team13.http.exceptions.ValidationException;
 
 public record Actor(String role, Long companyId) {
     public static Actor from(HttpExchange exchange, Database db) throws SQLException {

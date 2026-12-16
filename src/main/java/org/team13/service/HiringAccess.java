@@ -4,7 +4,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import org.team13.domain.Application;
 import org.team13.domain.Vacancy;
-import org.team13.http.NotFoundException;
+import org.team13.http.exceptions.NotFoundException;
 import org.team13.repository.HiringRepository;
 import org.team13.security.Actor;
 

@@ -11,13 +11,17 @@ public final class Main {
         String user = setting("DB_USER", "team13");
         String password = setting("DB_PASSWORD", "team13");
         int port = Integer.parseInt(setting("APP_PORT", "8080"));
+        int httpThreads = positiveSetting("APP_HTTP_THREADS", ApiServer.DEFAULT_HTTP_THREADS);
+        int httpQueueSize = positiveSetting(
+            "APP_HTTP_QUEUE_SIZE", ApiServer.DEFAULT_HTTP_QUEUE_SIZE);
+        int dbPoolSize = positiveSetting("DB_POOL_SIZE", Database.DEFAULT_POOL_SIZE);
         boolean reset = Boolean.parseBoolean(setting("APP_RESET_DB", "false"));
         for (String arg : args) if ("--reset".equals(arg)) reset = true;
-        Database db = new Database(url, user, password);
+        Database db = new Database(url, user, password, dbPoolSize);
         ApiServer server;
         try {
             db.initialize(reset);
-            server = new ApiServer(db, port);
+            server = new ApiServer(db, port, httpThreads, httpQueueSize);
         } catch (Exception | Error failure) {
             db.close();
             throw failure;
@@ -43,5 +47,19 @@ public final class Main {
         String value = System.getProperty(key);
         if (value == null || value.isBlank()) value = System.getenv(key);
         return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private static int positiveSetting(String key, int fallback) {
+        String message = key + " должен быть положительным целым числом";
+        int value;
+        try {
+            value = Integer.parseInt(setting(key, Integer.toString(fallback)));
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException(message, invalid);
+        }
+        if (value < 1) {
+            throw new IllegalArgumentException(message);
+        }
+        return value;
     }
 }

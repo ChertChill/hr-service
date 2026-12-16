@@ -22,8 +22,8 @@ import org.team13.domain.Application;
 import org.team13.domain.Candidate;
 import org.team13.domain.Transitions;
 import org.team13.domain.Vacancy;
-import org.team13.http.ConflictException;
-import org.team13.http.NotFoundException;
+import org.team13.http.exceptions.ConflictException;
+import org.team13.http.exceptions.NotFoundException;
 import org.team13.repository.HiringRepository;
 import org.team13.security.Actor;
 
