@@ -14,7 +14,7 @@ final class DemoData {
     static void seed(Connection connection) throws SQLException {
         if (empty(connection, "companies")) {
             try (PreparedStatement statement =
-                     connection.prepareStatement("INSERT INTO companies(name) VALUES (?)")) {
+                    connection.prepareStatement("INSERT INTO companies(name) VALUES (?)")) {
                 for (String name : List.of("Альфа", "Бета")) {
                     statement.setString(1, name);
                     statement.executeUpdate();
@@ -24,9 +24,12 @@ final class DemoData {
 
         String now = Instant.now().toString();
         if (empty(connection, "vacancies")) {
-            try (PreparedStatement statement = connection.prepareStatement("""
-                    INSERT INTO vacancies(company_id, title, specialization, min_experience_years,
-                                          salary_budget_max, status, created_at)
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            """
+                    INSERT INTO vacancies
+                        (company_id, title, specialization, min_experience_years,
+                         salary_budget_max, status, created_at)
                     VALUES (?, ?, ?, ?, ?, 'open', ?)
                     """)) {
                 vacancy(statement, 1, "Java-разработчик", "Java", 3, 200000, now);
@@ -35,7 +38,9 @@ final class DemoData {
         }
 
         if (empty(connection, "candidates")) {
-            try (PreparedStatement statement = connection.prepareStatement("""
+            try (PreparedStatement statement =
+                    connection.prepareStatement(
+                            """
                     INSERT INTO candidates(name, specialization, experience_years,
                                            salary_expectation, created_at)
                     VALUES (?, ?, ?, ?, ?)
@@ -49,15 +54,22 @@ final class DemoData {
 
     private static boolean empty(Connection connection, String table) throws SQLException {
         try (Statement statement = connection.createStatement();
-             ResultSet rows = statement.executeQuery(
-                 "SELECT NOT EXISTS (SELECT 1 FROM %s)".formatted(table))) {
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT NOT EXISTS (SELECT 1 FROM %s)".formatted(table))) {
             rows.next();
             return rows.getBoolean(1);
         }
     }
 
-    private static void vacancy(PreparedStatement statement, long companyId, String title,
-                                String specialization, int years, int salary, String now)
+    private static void vacancy(
+            PreparedStatement statement,
+            long companyId,
+            String title,
+            String specialization,
+            int years,
+            int salary,
+            String now)
             throws SQLException {
         statement.setLong(1, companyId);
         statement.setString(2, title);
@@ -68,8 +80,14 @@ final class DemoData {
         statement.executeUpdate();
     }
 
-    private static void candidate(PreparedStatement statement, String name, String specialization,
-                                  int years, int salary, String now) throws SQLException {
+    private static void candidate(
+            PreparedStatement statement,
+            String name,
+            String specialization,
+            int years,
+            int salary,
+            String now)
+            throws SQLException {
         statement.setString(1, name);
         statement.setString(2, specialization);
         statement.setInt(3, years);

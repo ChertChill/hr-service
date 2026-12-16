@@ -11,17 +11,23 @@ import org.team13.security.Actor;
 final class HiringAccess {
     private HiringAccess() {}
 
-    static Vacancy requireVacancy(Connection c, long id, Actor actor, boolean lock) throws SQLException {
-        Vacancy vacancy = HiringRepository.vacancy(c, id, lock);
-        if (vacancy == null) throw new NotFoundException("Вакансия не найдена");
+    static Vacancy requireVacancy(Connection connection, long id, Actor actor, boolean lock)
+            throws SQLException {
+        Vacancy vacancy = HiringRepository.vacancy(connection, id, lock);
+        if (vacancy == null) {
+            throw new NotFoundException("Вакансия не найдена");
+        }
         actor.own(vacancy.companyId());
         return vacancy;
     }
 
-    static Application requireApplication(Connection c, long id, Actor actor, boolean lock) throws SQLException {
-        Application application = HiringRepository.application(c, id, lock);
-        if (application == null) throw new NotFoundException("Кандидатура не найдена");
-        requireVacancy(c, application.vacancyId(), actor, false);
+    static Application requireApplication(Connection connection, long id, Actor actor, boolean lock)
+            throws SQLException {
+        Application application = HiringRepository.application(connection, id, lock);
+        if (application == null) {
+            throw new NotFoundException("Кандидатура не найдена");
+        }
+        requireVacancy(connection, application.vacancyId(), actor, false);
         return application;
     }
 }

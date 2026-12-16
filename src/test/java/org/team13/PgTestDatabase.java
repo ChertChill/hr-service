@@ -15,19 +15,25 @@ public final class PgTestDatabase implements AutoCloseable {
     private final String schema = "test_" + UUID.randomUUID().toString().replace("-", "");
 
     public PgTestDatabase() throws SQLException {
-        if (!url.startsWith("jdbc:postgresql:")) throw new IllegalArgumentException("Тесты требуют PostgreSQL");
-        try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
-            s.execute("CREATE SCHEMA " + schema);
+        if (!url.startsWith("jdbc:postgresql:")) {
+            throw new IllegalArgumentException("Тесты требуют PostgreSQL");
+        }
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute("CREATE SCHEMA " + schema);
         }
     }
 
     public Database database() {
-        return new Database(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
+        return new Database(
+                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
     }
 
-    @Override public void close() throws SQLException {
-        try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
-            s.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    @Override
+    public void close() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(url, user, password);
+                Statement statement = connection.createStatement()) {
+            statement.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
         }
     }
 

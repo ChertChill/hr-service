@@ -32,13 +32,20 @@ public final class ApiServer implements AutoCloseable {
     public static final int DEFAULT_HTTP_THREADS = 8;
     public static final int DEFAULT_HTTP_QUEUE_SIZE = 64;
 
-    @FunctionalInterface private interface Action { Object run(Actor actor, Matcher path, String body) throws SQLException; }
+    @FunctionalInterface
+    private interface Action {
+        Object run(Actor actor, Matcher path, String body) throws SQLException;
+    }
+
     private record Route(String method, Pattern path, int status, Action action) {}
+
     private record Csv(String value) {}
+
     private final HttpServer server;
     private final ExecutorService executor;
     private final Database db;
-    private final ObjectMapper json = new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+    private final ObjectMapper json =
+            new ObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
     private final List<Route> routes = new ArrayList<>();
 
     public ApiServer(Database db, int port) throws IOException {
@@ -52,30 +59,87 @@ public final class ApiServer implements AutoCloseable {
         ApplicationService applications = new ApplicationService(db);
         RelocationService relocation = new RelocationService(db);
         AnalyticsService analytics = new AnalyticsService(db);
-        executor = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
-            new ArrayBlockingQueue<>(queueSize), new ThreadPoolExecutor.CallerRunsPolicy());
+        executor =
+                new ThreadPoolExecutor(
+                        threads,
+                        threads,
+                        0,
+                        TimeUnit.MILLISECONDS,
+                        new ArrayBlockingQueue<>(queueSize),
+                        new ThreadPoolExecutor.CallerRunsPolicy());
         server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(executor);
-        add("GET", "/vacancies", 200, (a,p,b) -> vacancies.list(a));
-        add("POST", "/vacancies", 201, (a,p,b) -> vacancies.create(a,b));
-        add("GET", "/vacancies/(\\d+)", 200, (a,p,b) -> vacancies.get(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/matches", 200, (a,p,b) -> vacancies.matches(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/applications", 200, (a,p,b) -> applications.listByVacancy(a, number(p.group(1))));
-        add("GET", "/vacancies/(\\d+)/applications/export\\.csv", 200, (a,p,b) -> new Csv(applications.exportCsv(a, number(p.group(1)))));
-        add("POST", "/vacancies/(\\d+)/applications", 201, (a,p,b) -> applications.propose(a, number(p.group(1)), b));
-        add("POST", "/vacancies/(\\d+)/close", 200, (a,p,b) -> vacancies.close(a, number(p.group(1))));
-        add("GET", "/candidates", 200, (a,p,b) -> candidates.list(a));
-        add("POST", "/candidates", 201, (a,p,b) -> candidates.create(a,b));
-        add("GET", "/candidates/(\\d+)", 200, (a,p,b) -> candidates.get(a, number(p.group(1))));
-        add("GET", "/applications/(\\d+)", 200, (a,p,b) -> applications.get(a, number(p.group(1))));
+        add("GET", "/vacancies", 200, (actor, path, body) -> vacancies.list(actor));
+        add("POST", "/vacancies", 201, (actor, path, body) -> vacancies.create(actor, body));
+        add(
+                "GET",
+                "/vacancies/(\\d+)",
+                200,
+                (actor, path, body) -> vacancies.get(actor, number(path.group(1))));
+        add(
+                "GET",
+                "/vacancies/(\\d+)/matches",
+                200,
+                (actor, path, body) -> vacancies.matches(actor, number(path.group(1))));
+        add(
+                "GET",
+                "/vacancies/(\\d+)/applications",
+                200,
+                (actor, path, body) -> applications.listByVacancy(actor, number(path.group(1))));
+        add(
+                "GET",
+                "/vacancies/(\\d+)/applications/export\\.csv",
+                200,
+                (actor, path, body) ->
+                        new Csv(applications.exportCsv(actor, number(path.group(1)))));
+        add(
+                "POST",
+                "/vacancies/(\\d+)/applications",
+                201,
+                (actor, path, body) -> applications.propose(actor, number(path.group(1)), body));
+        add(
+                "POST",
+                "/vacancies/(\\d+)/close",
+                200,
+                (actor, path, body) -> vacancies.close(actor, number(path.group(1))));
+        add("GET", "/candidates", 200, (actor, path, body) -> candidates.list(actor));
+        add("POST", "/candidates", 201, (actor, path, body) -> candidates.create(actor, body));
+        add(
+                "GET",
+                "/candidates/(\\d+)",
+                200,
+                (actor, path, body) -> candidates.get(actor, number(path.group(1))));
+        add(
+                "GET",
+                "/applications/(\\d+)",
+                200,
+                (actor, path, body) -> applications.get(actor, number(path.group(1))));
         for (String action : List.of("accept", "reject", "confirm-offer", "start")) {
-            add("POST", "/applications/(\\d+)/" + action, 200, (a,p,b) -> applications.transition(a, number(p.group(1)), action, b));
+            add(
+                    "POST",
+                    "/applications/(\\d+)/" + action,
+                    200,
+                    (actor, path, body) ->
+                            applications.transition(actor, number(path.group(1)), action, body));
         }
-        add("GET", "/applications/(\\d+)/history", 200, (a,p,b) -> applications.history(a, number(p.group(1))));
-        add("GET", "/applications/(\\d+)/checklist", 200, (a,p,b) -> relocation.checklist(a, number(p.group(1))));
-        add("POST", "/applications/(\\d+)/checklist/(\\d+)/complete", 200, (a,p,b) -> relocation.complete(a, number(p.group(1)), number(p.group(2))));
-        add("GET", "/analytics/summary", 200, (a,p,b) -> analytics.summary(a));
-        add("GET", "/analytics/vacancies", 200, (a,p,b) -> analytics.byVacancy(a));
+        add(
+                "GET",
+                "/applications/(\\d+)/history",
+                200,
+                (actor, path, body) -> applications.history(actor, number(path.group(1))));
+        add(
+                "GET",
+                "/applications/(\\d+)/checklist",
+                200,
+                (actor, path, body) -> relocation.checklist(actor, number(path.group(1))));
+        add(
+                "POST",
+                "/applications/(\\d+)/checklist/(\\d+)/complete",
+                200,
+                (actor, path, body) ->
+                        relocation.complete(actor, number(path.group(1)), number(path.group(2))));
+        add("GET", "/analytics/summary", 200, (actor, path, body) -> analytics.summary(actor));
+        add("GET", "/analytics/vacancies", 200, (actor, path, body) -> analytics.byVacancy(actor));
         server.createContext("/", this::handle);
     }
 
@@ -83,9 +147,16 @@ public final class ApiServer implements AutoCloseable {
         routes.add(new Route(method, Pattern.compile("^" + path + "$"), status, action));
     }
 
-    public void start() { server.start(); }
-    public int port() { return server.getAddress().getPort(); }
-    @Override public void close() {
+    public void start() {
+        server.start();
+    }
+
+    public int port() {
+        return server.getAddress().getPort();
+    }
+
+    @Override
+    public void close() {
         try {
             server.stop(0);
         } finally {
@@ -94,8 +165,11 @@ public final class ApiServer implements AutoCloseable {
     }
 
     private static long number(String raw) {
-        try { return Long.parseLong(raw); }
-        catch (NumberFormatException exception) { throw new ValidationException("id", "Числовой ID слишком велик"); }
+        try {
+            return Long.parseLong(raw);
+        } catch (NumberFormatException exception) {
+            throw new ValidationException("id", "Числовой ID слишком велик");
+        }
     }
 
     private void handle(HttpExchange exchange) throws IOException {
@@ -104,22 +178,50 @@ public final class ApiServer implements AutoCloseable {
             boolean knownPath = false;
             for (Route route : routes) {
                 Matcher match = route.path.matcher(path);
-                if (!match.matches()) continue;
+                if (!match.matches()) {
+                    continue;
+                }
                 knownPath = true;
-                if (!route.method.equals(exchange.getRequestMethod())) continue;
+                if (!route.method.equals(exchange.getRequestMethod())) {
+                    continue;
+                }
                 Actor actor = Actor.from(exchange, db);
-                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String body =
+                        new String(
+                                exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 send(exchange, route.status, route.action.run(actor, match, body));
                 return;
             }
-            if (knownPath) throw new ApiException(405, "METHOD_NOT_ALLOWED", "Метод не поддерживается");
+            if (knownPath) {
+                throw new ApiException(405, "METHOD_NOT_ALLOWED", "Метод не поддерживается");
+            }
             throw new NotFoundException("Маршрут не найден");
         } catch (ApiException exception) {
-            send(exchange, exception.status(), Map.of("error", exception.code(), "message", exception.getMessage(), "details", exception.details()));
+            send(
+                    exchange,
+                    exception.status(),
+                    Map.of(
+                            "error",
+                            exception.code(),
+                            "message",
+                            exception.getMessage(),
+                            "details",
+                            exception.details()));
         } catch (Exception exception) {
             System.err.println("Ошибка обработки запроса: " + exception.getClass().getSimpleName());
-            send(exchange, 500, Map.of("error", "INTERNAL_ERROR", "message", "Внутренняя ошибка сервера", "details", List.of()));
-        } finally { exchange.close(); }
+            send(
+                    exchange,
+                    500,
+                    Map.of(
+                            "error",
+                            "INTERNAL_ERROR",
+                            "message",
+                            "Внутренняя ошибка сервера",
+                            "details",
+                            List.of()));
+        } finally {
+            exchange.close();
+        }
     }
 
     private void send(HttpExchange exchange, int status, Object result) throws IOException {

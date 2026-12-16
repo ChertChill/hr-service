@@ -43,11 +43,15 @@ final class PgConnectionPool implements AutoCloseable {
             PooledConnection pooled = cached == null ? null : cached.connection();
             try {
                 if (pooled == null) {
-                    pooled = new PGPooledConnection(DriverManager.getConnection(url, user, password), true);
+                    pooled =
+                            new PGPooledConnection(
+                                    DriverManager.getConnection(url, user, password), true);
                 }
                 Connection connection = pooled.getConnection();
-                if (cached != null && (connection.isClosed()
-                        || (System.nanoTime() - cached.returnedAt() >= VALIDATE_AFTER && !connection.isValid(2)))) {
+                if (cached != null
+                        && (connection.isClosed()
+                                || (System.nanoTime() - cached.returnedAt() >= VALIDATE_AFTER
+                                        && !connection.isValid(2)))) {
                     discard(pooled);
                     continue;
                 }
@@ -59,7 +63,9 @@ final class PgConnectionPool implements AutoCloseable {
                 return lease.wrap(connection);
             } catch (SQLException failure) {
                 discard(pooled);
-                if (cached == null) throw failure;
+                if (cached == null) {
+                    throw failure;
+                }
             } catch (RuntimeException | Error failure) {
                 discard(pooled);
                 throw failure;
@@ -71,22 +77,30 @@ final class PgConnectionPool implements AutoCloseable {
     private synchronized IdleConnection reserve(long deadline) throws SQLException {
         while (!closed && idle.isEmpty() && size == maxConnections) {
             long remaining = deadline - System.nanoTime();
-            if (remaining <= 0) throw new SQLTransientConnectionException("Истекло время ожидания соединения с PostgreSQL");
+            if (remaining <= 0) {
+                throw new SQLTransientConnectionException(
+                        "Истекло время ожидания соединения с PostgreSQL");
+            }
             try {
                 TimeUnit.NANOSECONDS.timedWait(this, remaining);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
-                throw new SQLTransientConnectionException("Ожидание соединения прервано", interrupted);
+                throw new SQLTransientConnectionException(
+                        "Ожидание соединения прервано", interrupted);
             }
         }
         requireOpen();
         IdleConnection cached = idle.pollFirst();
-        if (cached == null) size++;
+        if (cached == null) {
+            size++;
+        }
         return cached;
     }
 
     private void requireOpen() throws SQLException {
-        if (closed) throw new SQLException("Пул соединений закрыт");
+        if (closed) {
+            throw new SQLException("Пул соединений закрыт");
+        }
     }
 
     private void recycle(PooledConnection connection) {
@@ -102,10 +116,15 @@ final class PgConnectionPool implements AutoCloseable {
 
     private void discard(PooledConnection connection) {
         try {
-            if (connection != null) connection.close();
+            if (connection != null) {
+                connection.close();
+            }
         } catch (SQLException failure) {
-            System.getLogger(PgConnectionPool.class.getName()).log(System.Logger.Level.WARNING,
-                "Не удалось закрыть соединение с PostgreSQL", failure);
+            System.getLogger(PgConnectionPool.class.getName())
+                    .log(
+                            System.Logger.Level.WARNING,
+                            "Не удалось закрыть соединение с PostgreSQL",
+                            failure);
         } finally {
             synchronized (this) {
                 size--;
@@ -114,58 +133,82 @@ final class PgConnectionPool implements AutoCloseable {
         }
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         Deque<IdleConnection> toClose;
         synchronized (this) {
-            if (closed) return;
+            if (closed) {
+                return;
+            }
             closed = true;
             toClose = new ArrayDeque<>(idle);
             idle.clear();
             notifyAll();
         }
-        for (IdleConnection entry : toClose) discard(entry.connection());
+        for (IdleConnection entry : toClose) {
+            discard(entry.connection());
+        }
     }
 
     private final class Lease implements ConnectionEventListener {
         private final PooledConnection connection;
         private final AtomicBoolean released = new AtomicBoolean();
 
-        Lease(PooledConnection connection) { this.connection = connection; }
-
-        Connection wrap(Connection logical) {
-            return (Connection) Proxy.newProxyInstance(PgConnectionPool.class.getClassLoader(),
-                new Class<?>[]{Connection.class}, (proxy, method, arguments) -> {
-                    switch (method.getName()) {
-                        case "close":
-                            try {
-                                logical.close();
-                            } catch (SQLException failure) {
-                                // A failed rollback during close can prevent pgJDBC from sending its close event.
-                                release(false);
-                                throw failure;
-                            }
-                            return null;
-                        case "equals": return proxy == arguments[0];
-                        case "hashCode": return System.identityHashCode(proxy);
-                        default:
-                            try {
-                                return method.invoke(logical, arguments);
-                            } catch (InvocationTargetException failure) {
-                                throw failure.getCause();
-                            }
-                    }
-                });
+        Lease(PooledConnection connection) {
+            this.connection = connection;
         }
 
-        @Override public void connectionClosed(ConnectionEvent event) { release(true); }
+        Connection wrap(Connection logical) {
+            return (Connection)
+                    Proxy.newProxyInstance(
+                            PgConnectionPool.class.getClassLoader(),
+                            new Class<?>[] {Connection.class},
+                            (proxy, method, arguments) -> {
+                                switch (method.getName()) {
+                                    case "close":
+                                        try {
+                                            logical.close();
+                                        } catch (SQLException failure) {
+                                            // A failed rollback during close can prevent pgJDBC
+                                            // from sending its close event.
+                                            release(false);
+                                            throw failure;
+                                        }
+                                        return null;
+                                    case "equals":
+                                        return proxy == arguments[0];
+                                    case "hashCode":
+                                        return System.identityHashCode(proxy);
+                                    default:
+                                        try {
+                                            return method.invoke(logical, arguments);
+                                        } catch (InvocationTargetException failure) {
+                                            throw failure.getCause();
+                                        }
+                                }
+                            });
+        }
 
-        @Override public void connectionErrorOccurred(ConnectionEvent event) { release(false); }
+        @Override
+        public void connectionClosed(ConnectionEvent event) {
+            release(true);
+        }
+
+        @Override
+        public void connectionErrorOccurred(ConnectionEvent event) {
+            release(false);
+        }
 
         private void release(boolean reusable) {
-            if (!released.compareAndSet(false, true)) return;
+            if (!released.compareAndSet(false, true)) {
+                return;
+            }
             connection.removeConnectionEventListener(this);
-            if (reusable) recycle(connection);
-            else discard(connection);
+            if (reusable) {
+                recycle(connection);
+            } else {
+                discard(connection);
+            }
         }
     }
 }

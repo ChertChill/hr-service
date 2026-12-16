@@ -33,9 +33,14 @@ public final class Database implements AutoCloseable {
         pool = new PgConnectionPool(url, user, password, poolSize);
     }
 
-    public Connection connect() throws SQLException { return pool.connect(); }
+    public Connection connect() throws SQLException {
+        return pool.connect();
+    }
 
-    @Override public void close() { pool.close(); }
+    @Override
+    public void close() {
+        pool.close();
+    }
 
     public <T> T read(SqlWork<T> work) throws SQLException {
         try (Connection connection = connect()) {
@@ -63,15 +68,30 @@ public final class Database implements AutoCloseable {
             try {
                 if (reset) {
                     try (Statement statement = connection.createStatement()) {
-                        for (String table : new String[]{"relocation_items", "application_history", "applications", "candidates", "vacancies", "companies"})
+                        for (String table :
+                                new String[] {
+                                    "relocation_items",
+                                    "application_history",
+                                    "applications",
+                                    "candidates",
+                                    "vacancies",
+                                    "companies"
+                                }) {
                             statement.execute("DROP TABLE IF EXISTS " + table);
+                        }
                     }
                 }
                 try (InputStream input = Database.class.getResourceAsStream("/schema.sql")) {
-                    if (input == null) throw new IOException("schema.sql не найден");
+                    if (input == null) {
+                        throw new IOException("schema.sql не найден");
+                    }
                     String schema = new String(input.readAllBytes(), StandardCharsets.UTF_8);
                     try (Statement statement = connection.createStatement()) {
-                        for (String sql : schema.split(";")) if (!sql.isBlank()) statement.execute(sql.trim());
+                        for (String sql : schema.split(";")) {
+                            if (!sql.isBlank()) {
+                                statement.execute(sql.trim());
+                            }
+                        }
                     }
                 }
                 widenLegacySalaryColumns(connection);
@@ -85,21 +105,29 @@ public final class Database implements AutoCloseable {
     }
 
     private static void widenLegacySalaryColumns(Connection connection) throws SQLException {
-        for (String[] column : new String[][]{
-                {"vacancies", "salary_budget_max"},
-                {"candidates", "salary_expectation"}
-        }) {
-            try (PreparedStatement check = connection.prepareStatement("""
+        for (String[] column :
+                new String[][] {
+                    {"vacancies", "salary_budget_max"},
+                    {"candidates", "salary_expectation"}
+                }) {
+            try (PreparedStatement check =
+                    connection.prepareStatement(
+                            """
                     SELECT numeric_precision IS NOT NULL OR numeric_scale IS NOT NULL
                     FROM information_schema.columns
                     WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?
                     """)) {
                 check.setString(1, column[0]);
                 check.setString(2, column[1]);
-                try (ResultSet result = check.executeQuery()) {
-                    if (result.next() && result.getBoolean(1)) {
+                try (ResultSet resultSet = check.executeQuery()) {
+                    if (resultSet.next() && resultSet.getBoolean(1)) {
                         try (Statement alter = connection.createStatement()) {
-                            alter.execute("ALTER TABLE " + column[0] + " ALTER COLUMN " + column[1] + " TYPE NUMERIC");
+                            alter.execute(
+                                    "ALTER TABLE "
+                                            + column[0]
+                                            + " ALTER COLUMN "
+                                            + column[1]
+                                            + " TYPE NUMERIC");
                         }
                     }
                 }

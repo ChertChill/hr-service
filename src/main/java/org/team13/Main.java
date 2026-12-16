@@ -12,11 +12,15 @@ public final class Main {
         String password = setting("DB_PASSWORD", "team13");
         int port = Integer.parseInt(setting("APP_PORT", "8080"));
         int httpThreads = positiveSetting("APP_HTTP_THREADS", ApiServer.DEFAULT_HTTP_THREADS);
-        int httpQueueSize = positiveSetting(
-            "APP_HTTP_QUEUE_SIZE", ApiServer.DEFAULT_HTTP_QUEUE_SIZE);
+        int httpQueueSize =
+                positiveSetting("APP_HTTP_QUEUE_SIZE", ApiServer.DEFAULT_HTTP_QUEUE_SIZE);
         int dbPoolSize = positiveSetting("DB_POOL_SIZE", Database.DEFAULT_POOL_SIZE);
         boolean reset = Boolean.parseBoolean(setting("APP_RESET_DB", "false"));
-        for (String arg : args) if ("--reset".equals(arg)) reset = true;
+        for (String arg : args) {
+            if ("--reset".equals(arg)) {
+                reset = true;
+            }
+        }
         Database db = new Database(url, user, password, dbPoolSize);
         ApiServer server;
         try {
@@ -26,13 +30,14 @@ public final class Main {
             db.close();
             throw failure;
         }
-        Runnable shutdown = () -> {
-            try {
-                server.close();
-            } finally {
-                db.close();
-            }
-        };
+        Runnable shutdown =
+                () -> {
+                    try {
+                        server.close();
+                    } finally {
+                        db.close();
+                    }
+                };
         try {
             server.start();
             Runtime.getRuntime().addShutdownHook(new Thread(shutdown, "hiring-shutdown"));
@@ -45,7 +50,9 @@ public final class Main {
 
     private static String setting(String key, String fallback) {
         String value = System.getProperty(key);
-        if (value == null || value.isBlank()) value = System.getenv(key);
+        if (value == null || value.isBlank()) {
+            value = System.getenv(key);
+        }
         return value == null || value.isBlank() ? fallback : value;
     }
 
